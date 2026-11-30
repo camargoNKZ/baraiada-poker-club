@@ -66,3 +66,17 @@ test('saldo do jogador: cobrado − pago, sem estornos', () => {
 test('pontos do ranking por posição', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(pointsForPosition), [10, 7, 5, 3, 1, 0]);
 });
+
+import { buyinBlockedReason, remainingBuyins } from '@/lib/tournament-type';
+
+test('regras por tipo de torneio', () => {
+  assert.ok(buyinBlockedReason('Freezeout', null, 'reentry', 1, 1, 0));
+  assert.ok(buyinBlockedReason('Freezeout', null, 'entry', 2, 0, 0));
+  assert.equal(buyinBlockedReason('Freezeout', null, 'entry', 1, 0, 0), null);
+  assert.equal(buyinBlockedReason('Freezeout', null, 'addon', 1, 1, 0), null);
+  assert.equal(buyinBlockedReason('Reentrada limitada', 3, 'reentry', 2, 1, 0), null);
+  assert.ok(buyinBlockedReason('Reentrada limitada', 3, 'reentry', 2, 1, 1));
+  assert.equal(remainingBuyins('Reentrada limitada', 3, 1, 1), 1);
+  assert.equal(remainingBuyins('Reentrada ilimitada', null, 1, 9), null);
+  assert.equal(buyinBlockedReason('Reentrada ilimitada', null, 'reentry', 2, 1, 30), null);
+});

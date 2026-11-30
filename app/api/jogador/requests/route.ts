@@ -1,3 +1,4 @@
+import { buyinBlockedReason } from '@/lib/tournament-type';
 import { clockFromRow, purchaseBlockedReason } from '@/lib/blinds';
 import { brl, KIND_LABEL, logAction, playerName, profileName } from '@/lib/audit';
 import { notifyTournamentChange } from '@/lib/realtime';
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     const blocked = purchaseBlockedReason(clockFromRow(tournament), kind);
     if (blocked) return Response.json({ error: blocked }, { status: 400 });
 
-    const playerResult = await db.from('players').select('id, entries, addons').eq('tournament_id', tournament.id).eq('profile_id', profile.id).maybeSingle();
+    const playerResult = await db.from('players').select('id, entries, reentries, addons').eq('tournament_id', tournament.id).eq('profile_id', profile.id).maybeSingle();
     if (playerResult.error) throw playerResult.error;
     const player = playerResult.data;
 
@@ -45,6 +46,13 @@ export async function POST(request: Request) {
 
     // O add-on é a última compra: depois de pedido ou lançado, não dá para pedir mais nada.
     if (player && Number(player.addons) >= 1) return Response.json({ error: 'Você já fez o add-on: não há mais compras neste torneio.' }, { status: 400 });
+    // Regras do tipo de torneio (Freezeout / Reentrada limitada); pedidos pendentes contam como já feitos.
+    if (kind === 'entry' || kind === 'reentry') {
+      const pendingBuyins = await db.from('player_requests').select('quantity').eq('tournament_id', tournament.id).eq('profile_id', profile.id).in('kind', ['entry', 'reentry']).eq('status', 'pending');
+      const pendingQty = (pendingBuyins.data ?? []).reduce((sum, r) => sum + Math.max(1, Number(r.quantity) || 1), 0);
+      const blockedByType = buyinBlockedReason(tournament.type, tournament.max_buyins, kind, quantity, Number(player?.entries ?? 0) + pendingQty, Number(player?.reentries ?? 0));
+      if (blockedByType) return Response.json({ error: blockedByType }, { status: 400 });
+    }
     const addonPending = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', profile.id).eq('kind', 'addon').eq('status', 'pending').limit(1).maybeSingle();
     if (addonPending.error) throw addonPending.error;
     if (addonPending.data) return Response.json({ error: 'Seu add-on já foi solicitado: não há mais compras neste torneio.' }, { status: 400 });

@@ -2,7 +2,7 @@ import { type BlindLevel, defaultGeneratorOptions, generateStructure } from '@/l
 import type { Permissions } from '@/lib/admin-auth';
 
 export type Tournament = {
-  id: number; name: string; type: string; entryValue: number; reentryValue: number;
+  id: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number;
   addonValue: number; payoutPlaces: number; levelMinutes: number; smallBlind: number;
   bigBlind: number; ante: number; timerStartedAt: number | null; timerPausedSeconds: number; updatedAt: number;
   blindLevels: BlindLevel[]; alertAudioPath: string;
@@ -30,12 +30,12 @@ export type FinancialTransaction = {
 };
 
 // Configuração sugerida para o próximo torneio (formulário "Começar novo torneio").
-export type TournamentTemplate = { name: string; type: string; entryValue: number; reentryValue: number; addonValue: number; payoutPercentages: number[]; rakeEnabled: boolean; rakePercent: number; pixKey: string; blindLevels: BlindLevel[] };
+export type TournamentTemplate = { name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPercentages: number[]; rakeEnabled: boolean; rakePercent: number; pixKey: string; blindLevels: BlindLevel[] };
 
 export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null };
 
 export const defaultTournament: Tournament = {
-  id: 1, name: 'Main Event — Clube Paulista', type: 'Reentrada ilimitada',
+  id: 1, name: 'Main Event — Clube Paulista', type: 'Reentrada ilimitada', maxBuyins: null,
   entryValue: 50000, reentryValue: 50000, addonValue: 30000, payoutPlaces: 5,
   levelMinutes: 20, smallBlind: 1000, bigBlind: 2000, ante: 2000,
   timerStartedAt: null, timerPausedSeconds: 20 * 60, updatedAt: Date.now(),

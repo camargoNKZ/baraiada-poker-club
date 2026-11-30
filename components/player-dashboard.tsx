@@ -4,6 +4,7 @@ import { MyPrizes, type PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { BarChart3, CircleDollarSign, Clock3, ExternalLink, Flag, LoaderCircle, LogOut, Sparkles, Trophy, Tv, UserPlus } from 'lucide-react';
+import { allowsReentry, remainingBuyins } from '@/lib/tournament-type';
 import { MyArea } from '@/components/my-area';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,7 +13,7 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { money } from '@/lib/tournament';
 import type { PlayerProfile } from '@/lib/player-auth';
 
-type Tournament = { id: number; name: string; type: string; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
+type Tournament = { id: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
 type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
 type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
@@ -78,6 +79,8 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const pendingKinds = new Set(state.requests.filter((item) => item.status === 'pending').map((item) => item.kind));
   // Pergunta do add-on no 1º intervalo e, depois da resposta, o alerta de pagamento.
   const askAddon = Boolean(state.tournament && state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }));
+  // Quantas compras (entrada + reentradas) ainda cabem pelo tipo do torneio; null = sem limite.
+  const buyinsLeft = state?.tournament && state.player ? remainingBuyins(state.tournament.type, state.tournament.maxBuyins, state.player.entries, state.player.reentries) : null;
   async function declineAddon() {
     setSending(true); setError('');
     const response = await fetch('/api/jogador/addon-decision', { method: 'POST' });
@@ -138,7 +141,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     <p className="mb-3 text-xs text-[#789087]">{state.tournament.entryOpen ? 'Você ainda não está no torneio. Solicite sua entrada para se inscrever.' : 'Você não está inscrito neste torneio.'}</p>
                     {state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
                       <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                      <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>
+                      {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>}
                     </div>}
                   </div>
                 )
@@ -154,17 +157,18 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                       pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
                       : state.tournament.entryOpen && <>
                         <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                        <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>
+                        {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>}
                       </>
                     ) : (
                       <>
                         {/* Cada botão só aparece enquanto a ação está disponível. */}
                         {/* O add-on é a última compra: depois de pedido ou feito, some a reentrada. */}
-                        {state.tournament.rebuyOpen && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
+                        {state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
                           ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Reentrada solicitada, aguardando aprovação.</span>
                           : <>
                             <Button disabled={sending} onClick={() => sendRequest('reentry', 1)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)})</Button>
-                            <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)})</Button>
+                            {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)})</Button>}
+                            {buyinsLeft !== null && <span className="flex items-center text-xs text-[#8da79e]">Restam {buyinsLeft} {buyinsLeft === 1 ? 'reentrada' : 'reentradas'} ({state.tournament.maxBuyins} no total com a entrada)</span>}
                           </>)}
                         {!askAddon && state.tournament.addonOpen && state.player.addons < 1 && (
                           <Button disabled={sending || pendingKinds.has('addon')} onClick={() => sendRequest('addon')} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> {pendingKinds.has('addon') ? 'Add-on solicitado' : `Solicitar add-on (${money(state.tournament.addonValue)})`}</Button>
@@ -189,7 +193,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
                   {state.player.status === 'eliminated' && (
                     state.player.selfEliminated ? (
-                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}{state.tournament.rebuyOpen && state.player.addons < 1 && <span className="mt-2 block font-semibold text-[#e3c578]">Quer voltar? Peça uma reentrada acima — vale até o fim do 1º intervalo, quantas vezes quiser. Quando for aprovada, você volta para o jogo.</span>}</div>
+                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}{state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && <span className="mt-2 block font-semibold text-[#e3c578]">Quer voltar? Peça uma reentrada acima — vale até o fim do 1º intervalo, quantas vezes quiser. Quando for aprovada, você volta para o jogo.</span>}</div>
                     ) : (
                       <div className="mt-4 rounded-xl border border-[#e3c578]/25 bg-[#e3c578]/8 p-4 text-sm text-[#e3c578]">Sua eliminação foi lançada por um administrador — como não foi você quem reportou, você fica inelegível para pontos neste torneio.</div>
                     )
