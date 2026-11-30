@@ -1,3 +1,4 @@
+import { notifyFinanceTeam } from '@/lib/push';
 import { FORBIDDEN_MESSAGE, getAdminUser } from '@/lib/admin-auth';
 import { brl, logAction } from '@/lib/audit';
 import { errorResponse } from '@/lib/db-errors';
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     }
     await logAction(db, { actor: profile, tournamentId: tournament.data.id, action: 'paymentClaim', summary: `Informou pagamento de ${brl(balance)}${receiptPath ? ' com comprovante' : ' sem comprovante'}` });
     await notifyTournamentChange();
+    await notifyFinanceTeam(db, { title: '💸 Pagamento informado', body: `${profile.name} informou o pagamento de ${brl(balance)}${receiptPath ? ' com comprovante' : ''}.`, url: '/controle#solicitacoes', tag: 'baraiada-pagamento' });
     return Response.json({ ok: true });
   } catch (error) { return errorResponse(error, 'Erro ao informar pagamento.'); }
 }

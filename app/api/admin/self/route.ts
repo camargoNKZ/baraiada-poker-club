@@ -14,7 +14,7 @@ type Row = Record<string, any>;
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: clockFromRow(row).pastFirstBreak, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
+  return { id: row.id, name: row.name, type: row.type, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: clockFromRow(row).pastFirstBreak, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
 }
 
 function playerFromRow(row: Row) {

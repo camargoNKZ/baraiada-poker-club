@@ -1,3 +1,4 @@
+import { notifyUsers } from '@/lib/push';
 import { FORBIDDEN_MESSAGE, getAdminUser } from '@/lib/admin-auth';
 import { brl, logAction, playerName } from '@/lib/audit';
 import { errorResponse, throwIfError } from '@/lib/db-errors';
@@ -40,6 +41,9 @@ export async function POST(request: Request) {
       await logAction(db, { actor: staff, tournamentId: claim.tournament_id, action: 'rejectPaymentClaim', summary: `Recusou o pagamento informado de ${brl(claim.amount)} de ${who}`, details: { claimId } });
     }
     await notifyTournamentChange();
+    await notifyUsers(db, [claim.profile_id], action === 'confirm'
+      ? { title: '✅ Pagamento confirmado', body: `Seu pagamento de ${brl(claim.amount)} foi confirmado. Obrigado!`, url: '/jogador' }
+      : { title: '⚠️ Pagamento não confirmado', body: `O pagamento de ${brl(claim.amount)} não foi confirmado. Confira com o financeiro e informe de novo.`, url: '/jogador' });
     return Response.json({ ok: true });
   } catch (error) { return errorResponse(error, 'Erro ao resolver pagamento.'); }
 }

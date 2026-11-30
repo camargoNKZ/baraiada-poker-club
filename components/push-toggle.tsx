@@ -20,13 +20,14 @@ async function publicKey() {
   return data.publicKey;
 }
 
-async function save(subscription: PushSubscription) {
-  await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subscription: subscription.toJSON() }) });
+async function save(subscription: PushSubscription, context: 'painel' | 'app') {
+  await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subscription: subscription.toJSON(), context }) });
 }
 
 // "Avisar no celular": notificação a cada troca de nível, mesmo com o app fechado ou a tela bloqueada.
 // Quem abre o painel renova a inscrição; recebem os avisos os aparelhos que abriram o painel nas últimas 12 horas.
-export function PushToggle() {
+// context 'painel': também recebe os avisos de troca de nível (painel aberto). 'app': só os avisos da pessoa (solicitações e pagamentos).
+export function PushToggle({ context = 'painel', label = 'Avisar no celular' }: { context?: 'painel' | 'app'; label?: string } = {}) {
   const [status, setStatus] = useState<Status>('off');
   const [help, setHelp] = useState(false);
   const [note, setNote] = useState('');
@@ -44,11 +45,11 @@ export function PushToggle() {
     void current().then((subscription) => {
       if (!subscription || Notification.permission !== 'granted') return;
       setStatus('on');
-      void save(subscription);
-      timer = window.setInterval(() => void save(subscription), HEARTBEAT_MS);
+      void save(subscription, context);
+      timer = window.setInterval(() => void save(subscription, context), HEARTBEAT_MS);
     }).catch(() => undefined);
     return () => window.clearInterval(timer);
-  }, [current]);
+  }, [current, context]);
 
   async function enable() {
     setStatus('busy');
@@ -58,7 +59,7 @@ export function PushToggle() {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription()
         ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(await publicKey()) });
-      await save(subscription);
+      await save(subscription, context);
       setStatus('on');
     } catch { setStatus('off'); }
   }
@@ -68,7 +69,7 @@ export function PushToggle() {
     try {
       const subscription = await current();
       if (!subscription) { setNote('Avisos desligados neste aparelho. Ligue de novo.'); setStatus('off'); return; }
-      await save(subscription);
+      await save(subscription, context);
       const response = await fetch('/api/push/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
       const data = await response.json() as { error?: string };
       setNote(response.ok ? 'Enviado! Bloqueie a tela ou saia do app: o aviso deve chegar em alguns segundos.' : data.error || 'Não foi possível enviar.');
@@ -102,5 +103,5 @@ export function PushToggle() {
       {note && <span className="w-full text-[11px] text-[#d7b66a]">{note}</span>}
     </span>
   );
-  return <button type="button" disabled={status === 'busy'} onClick={() => void enable()} className={`${base} border-[#c9a45a]/40 bg-[#c9a45a]/10 text-[#f0e1b5] hover:bg-[#c9a45a]/20 disabled:opacity-60`}><Bell className="size-4" /> Avisar no celular</button>;
+  return <button type="button" disabled={status === 'busy'} onClick={() => void enable()} className={`${base} border-[#c9a45a]/40 bg-[#c9a45a]/10 text-[#f0e1b5] hover:bg-[#c9a45a]/20 disabled:opacity-60`}><Bell className="size-4" /> {label}</button>;
 }

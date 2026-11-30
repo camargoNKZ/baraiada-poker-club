@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
 import { ChipsPanel } from '@/components/chips-panel';
+import { PaymentClaimsPanel } from '@/components/payment-claims-panel';
+import { RequestsPanel } from '@/components/requests-panel';
 import { NextTournamentSetup } from '@/components/next-tournament-setup';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
 import { useTournamentState } from '@/hooks/use-tournament-state';
@@ -171,6 +173,8 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
 
       {tab === 'live' || !can.admin ? <>
       <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} /></div>
+      {/* Solicitações e pagamentos informados (antes era uma página separada). */}
+      {can.finance && <div id="solicitacoes" className="scroll-mt-[136px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>}
       <section id="resumo" className="mb-4 grid scroll-mt-[136px] grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: 'Jogadores ativos', value: String(activePlayers), detail: `${registeredPlayers} aguardando primeira entrada`, icon: Users, color: 'text-white' },

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/tournament';
 
-type Tournament = { id: number; entryDoubleValue?: number; name: string; type: string; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
+type Tournament = { id: number; startingStack?: number | null; addonChips?: number | null; entryDoubleValue?: number; name: string; type: string; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
 type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
 type Accounting = { charged: number; paid: number; balance: number };
 type ExtractItem = { id: number; kind: string; quantity: number; totalAmount: number; createdAt: number };
@@ -106,7 +106,7 @@ export function AdminSelfPlay() {
       ) : (
         <>
           <MyPrizes prizes={state.prizes} />
-          {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) ? <AddonPrompt addonValue={state.tournament.addonValue} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
+          {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) ? <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
           {state.player && state.accounting && !shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
           <section className="panel mb-4 rounded-[22px] border border-[#c9a45a]/20 p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">

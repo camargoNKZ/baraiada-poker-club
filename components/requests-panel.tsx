@@ -16,7 +16,9 @@ const statusLabel: Record<string, { label: string; className: string }> = {
   rejected: { label: 'Recusado', className: 'bg-[#d88383]/15 text-[#d88383]' },
 };
 
-export function RequestsPanel() {
+// `embedded`: dentro da aba Ao vivo do controle (sem título de página; histórico recolhido).
+export function RequestsPanel({ embedded = false }: { embedded?: boolean } = {}) {
+  const [showHistory, setShowHistory] = useState(!embedded);
   const [requests, setRequests] = useState<PlayerRequest[] | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -46,8 +48,8 @@ export function RequestsPanel() {
   const resolved = (requests ?? []).filter((item) => item.status !== 'pending');
 
   return (
-    <div className="baraiada-control mx-auto max-w-[1500px] px-5 py-7 lg:px-8">
-      <div className="mb-6"><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d7b66a]">Autoatendimento</p><h1 className="font-heading text-3xl font-bold uppercase tracking-[0.035em] text-[#f0e1b5]">Solicitações de jogadores</h1><p className="mt-2 text-sm text-[#789087]">Aprove ou recuse inscrições e pedidos de entrada, reentrada e add-on feitos pelos próprios jogadores.</p></div>
+    <div className={embedded ? '' : 'baraiada-control mx-auto max-w-[1500px] px-5 py-7 lg:px-8'}>
+      {!embedded && <div className="mb-6"><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d7b66a]">Autoatendimento</p><h1 className="font-heading text-3xl font-bold uppercase tracking-[0.035em] text-[#f0e1b5]">Solicitações de jogadores</h1><p className="mt-2 text-sm text-[#789087]">Aprove ou recuse inscrições e pedidos de entrada, reentrada e add-on feitos pelos próprios jogadores.</p></div>}
 
       {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
 
@@ -71,7 +73,8 @@ export function RequestsPanel() {
         </div>
       </section>
 
-      <section className="panel rounded-[22px] border border-white/8">
+      {embedded && <button type="button" onClick={() => setShowHistory((v) => !v)} className="mb-4 text-xs font-semibold text-[#a48e6a] underline hover:text-[#f0e1b5]">{showHistory ? 'Ocultar solicitações resolvidas' : 'Ver solicitações resolvidas'}</button>}
+      {showHistory && <section className="panel mb-4 rounded-[22px] border border-white/8">
         <div className="border-b border-white/8 p-5 sm:p-6"><h2 className="text-lg font-semibold text-white">Histórico recente</h2></div>
         <div className="divide-y divide-white/6">
           {resolved.slice(0, 30).map((item) => {
@@ -80,7 +83,7 @@ export function RequestsPanel() {
           })}
           {!resolved.length && <div className="px-6 py-8 text-center text-sm text-[#60786f]">O histórico aparece aqui depois da primeira aprovação/recusa.</div>}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShow
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { BarChart3, CircleDollarSign, Clock3, ExternalLink, Flag, LoaderCircle, LogOut, Sparkles, Trophy, Tv, UserPlus } from 'lucide-react';
 import { allowsReentry, remainingBuyins } from '@/lib/tournament-type';
+import { PushToggle } from '@/components/push-toggle';
 import { MyArea } from '@/components/my-area';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,7 +14,7 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { money } from '@/lib/tournament';
 import type { PlayerProfile } from '@/lib/player-auth';
 
-type Tournament = { id: number; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
+type Tournament = { id: number; startingStack?: number | null; addonChips?: number | null; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
 type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
 type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
@@ -98,8 +99,8 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
             <span className="size-11 overflow-hidden rounded-full border-2 border-[#c9a45a]"><img src="/baraiada-logo.jpg" alt="Baraiada Poker Club" width="44" height="44" className="size-full object-cover" /></span>
             <div><p className="flex items-center gap-2 text-sm font-semibold">{state.profile.name}<span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.08em] ${state.roleLabel === 'Jogador' ? 'bg-[#65d19e]/12 text-[#65d19e]' : 'bg-[#d7b66a]/15 text-[#d7b66a]'}`}>{state.roleLabel}</span></p><p className="text-xs text-[#a48e6a]">{state.profile.email}</p></div>
           </div>
-          <div className="flex items-center gap-2">
-            <a href="/painel" target="_blank" className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><Tv className="size-3.5" /> Painel <ExternalLink className="size-3" /></a>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <PushToggle context="app" label="Avisos" /><a href="/painel" target="_blank" className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><Tv className="size-3.5" /> Painel <ExternalLink className="size-3" /></a>
             <a href="/ranking" target="_blank" className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><Trophy className="size-3.5" /> Ranking <ExternalLink className="size-3" /></a>
             <button onClick={logout} className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><LogOut className="size-3.5" /> Sair</button>
           </div>
@@ -112,7 +113,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
         </nav>
 
         {/* Avisos do intervalo aparecem em qualquer aba. */}
-            {state.tournament && askAddon && <AddonPrompt addonValue={state.tournament.addonValue} busy={sending} onYes={() => sendRequest('addon', 1)} onNo={declineAddon} />}
+            {state.tournament && askAddon && <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={sending} onYes={() => sendRequest('addon', 1)} onNo={declineAddon} />}
             {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
         {tab === 'area' ? <MyArea embedded /> : <>
 
@@ -130,7 +131,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
             <section className="panel mb-4 rounded-[22px] border border-[#c9a45a]/20 p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">{state.tournament.type}</p><h1 className="mt-1 break-words text-xl font-semibold">{state.tournament.name}</h1></div>
-                <div className="rounded-xl border border-white/8 bg-black/10 px-4 py-2 text-right"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">Premiação até o momento</p><p className="text-lg font-bold text-[#e3c578]">{money(state.pool)}</p></div>
+                {state.tournament.startingStack ? <div className="rounded-xl border border-white/8 bg-black/10 px-4 py-2 text-right"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">Fichas</p><p className="font-mono text-sm font-semibold text-white">{state.tournament.startingStack.toLocaleString('pt-BR')}{state.tournament.addonChips ? <span className="text-xs font-normal text-[#8da79e]"> · add-on +{state.tournament.addonChips.toLocaleString('pt-BR')}</span> : null}</p></div> : null}<div className="rounded-xl border border-white/8 bg-black/10 px-4 py-2 text-right"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">Premiação até o momento</p><p className="text-lg font-bold text-[#e3c578]">{money(state.pool)}</p></div>
               </div>
 
               {!state.player ? (

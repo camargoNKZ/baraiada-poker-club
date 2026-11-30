@@ -115,3 +115,32 @@ export async function sendTest(db: Db, endpoint: string) {
   await configure(db);
   return sendTo(db, sub.data, JSON.stringify({ title: '♠️ Teste do Baraiada', body: 'Se você está vendo isto, os avisos de nível estão funcionando.', tag: 'baraiada-teste', url: '/painel' }));
 }
+
+// --- Avisos por pessoa (solicitações e pagamentos) ---------------------------
+type Notice = { title: string; body: string; url: string; tag?: string };
+
+// Envia para todos os aparelhos das pessoas informadas. Nunca derruba a ação que chamou (só registra no envio).
+export async function notifyUsers(db: Db, userIds: (string | null | undefined)[], notice: Notice) {
+  try {
+    const ids = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
+    if (!ids.length) return 0;
+    const subs = await db.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', ids);
+    if (subs.error || !subs.data?.length) return 0;
+    await configure(db);
+    const payload = JSON.stringify({ title: notice.title, body: notice.body, url: notice.url, tag: notice.tag ?? `baraiada-${Date.now()}` });
+    const results = await Promise.all(subs.data.map((s) => sendTo(db, s, payload)));
+    return results.filter(Boolean).length;
+  } catch { return 0; }
+}
+
+// Quem aprova solicitações e pagamentos: administradores e o Financeiro do torneio ativo.
+export async function notifyFinanceTeam(db: Db, notice: Notice) {
+  try {
+    const [admins, tournament] = await Promise.all([
+      db.from('admin_profiles').select('user_id'),
+      db.from('tournaments').select('id').eq('status', 'active').maybeSingle(),
+    ]);
+    const staff = tournament.data ? await db.from('tournament_staff').select('user_id').eq('tournament_id', tournament.data.id).eq('role', 'financeiro') : { data: [] };
+    return notifyUsers(db, [...(admins.data ?? []), ...(staff.data ?? [])].map((r) => r.user_id as string), notice);
+  } catch { return 0; }
+}

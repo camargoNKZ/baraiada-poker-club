@@ -1,3 +1,4 @@
+import { notifyUsers } from '@/lib/push';
 import { clockFromRow, purchaseBlockedReason } from '@/lib/blinds';
 import { brl, KIND_LABEL, logAction, playerName, profileName } from '@/lib/audit';
 const REQ_LABEL: Record<string, string> = { register: 'inscrição', ...Object.fromEntries(Object.entries(KIND_LABEL).map(([k, v]) => [k, v.toLowerCase()])) };
@@ -78,7 +79,9 @@ export async function POST(request: Request) {
       const updated = await db.from('player_requests').update({ status: 'rejected', resolved_at: Date.now(), resolved_by: admin.id }).eq('id', requestId);
       if (updated.error) throw updated.error;
       await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'rejectRequest', summary: `Recusou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
-      await notifyTournamentChange(); return Response.json({ ok: true, requests: await loadRequests(db) });
+      await notifyTournamentChange();
+      await notifyUsers(db, [req.profile_id], { title: '❌ Solicitação recusada', body: `Sua solicitação de ${(REQ_LABEL[req.kind] ?? req.kind).toLowerCase()} foi recusada. Fale com o financeiro.`, url: '/jogador' });
+      return Response.json({ ok: true, requests: await loadRequests(db) });
     }
 
     const tournamentResult = await db.from('tournaments').select('*').eq('id', req.tournament_id).maybeSingle();
@@ -144,7 +147,9 @@ export async function POST(request: Request) {
     }
 
     await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'approveRequest', summary: `Aprovou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind}${req.quantity > 1 ? ` ×${req.quantity}` : ''} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
-    await notifyTournamentChange(); return Response.json({ ok: true, requests: await loadRequests(db) });
+    await notifyTournamentChange();
+    await notifyUsers(db, [req.profile_id], { title: '✅ Solicitação aprovada', body: `Sua ${(REQ_LABEL[req.kind] ?? req.kind).toLowerCase()}${req.quantity > 1 ? ' dupla' : ''} foi aprovada.`, url: '/jogador' });
+    return Response.json({ ok: true, requests: await loadRequests(db) });
   } catch (error) {
     return errorResponse(error, 'Erro ao processar solicitação.');
   }
