@@ -72,7 +72,7 @@ export function AdminsPanel({ initialMembers, tournament, currentUserId }: { ini
 
       <section className="mb-4 grid gap-3 md:grid-cols-3">
         <div className="panel rounded-[18px] border border-white/8 p-5"><p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#d7b66a]">Administrador</p><p className="mt-2 text-sm text-[#a9bab3]">Cargo fixo. Faz tudo: configura torneio, blinds e cargos, e encerra o torneio. Sem desconto, a não ser que também seja Dealer ou Financeiro no torneio.</p></div>
-        <div className="panel rounded-[18px] border border-white/8 p-5"><p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#d7b66a]">Dealer · por torneio</p><p className="mt-2 text-sm text-[#a9bab3]">Relógio e blinds, cadastro de jogadores e eliminações. Desconto de R$ 10 na entrada e R$ 30 no add-on.</p></div>
+        <div className="panel rounded-[18px] border border-white/8 p-5"><p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#d7b66a]">Dealer · por torneio</p><p className="mt-2 text-sm text-[#a9bab3]">Relógio e blinds, cadastro de jogadores e eliminações. Desconto: na Reentrada ilimitada, entrada (buy-in) isenta e 50% do add-on; nos outros tipos, R$ 10 na entrada e R$ 30 no add-on.</p></div>
         <div className="panel rounded-[18px] border border-white/8 p-5"><p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#d7b66a]">Financeiro · por torneio</p><p className="mt-2 text-sm text-[#a9bab3]">Lançamentos, pagamentos, estornos e aprovação de solicitações. Mesmo desconto do Dealer.</p></div>
       </section>
 

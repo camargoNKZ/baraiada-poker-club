@@ -13,7 +13,7 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { money } from '@/lib/tournament';
 import type { PlayerProfile } from '@/lib/player-auth';
 
-type Tournament = { id: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
+type Tournament = { id: number; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
 type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
 type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
@@ -141,7 +141,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     <p className="mb-3 text-xs text-[#789087]">{state.tournament.entryOpen ? 'Você ainda não está no torneio. Solicite sua entrada para se inscrever.' : 'Você não está inscrito neste torneio.'}</p>
                     {state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
                       <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                      {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>}
+                      {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))})</Button>}
                     </div>}
                   </div>
                 )
@@ -157,7 +157,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                       pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
                       : state.tournament.entryOpen && <>
                         <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                        {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money(state.tournament.entryValue * 2)})</Button>}
+                        {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))})</Button>}
                       </>
                     ) : (
                       <>

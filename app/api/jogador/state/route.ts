@@ -65,10 +65,11 @@ export async function GET() {
       }
     }
 
-    const tournament = tournamentRow ? tournamentFromRow(tournamentRow) : null;
+    const tournament = tournamentRow ? { ...tournamentFromRow(tournamentRow), entryDoubleValue: Number(tournamentRow.entry_value) * 2 } : null;
     if (tournament && isSupport) {
-      tournament.entryValue = Math.max(0, tournament.entryValue - supportDiscountFor('entry'));
-      tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon'));
+      tournament.entryDoubleValue = Math.max(0, tournament.entryValue * 2 - supportDiscountFor('entry', tournament.type, tournament.entryValue));
+      tournament.entryValue = Math.max(0, tournament.entryValue - supportDiscountFor('entry', tournament.type, tournament.entryValue));
+      tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon', tournament.type, tournament.addonValue));
     }
 
     return Response.json({

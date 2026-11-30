@@ -65,10 +65,11 @@ async function buildSelfState(db: Db, admin: { id: string; name: string; nicknam
     }
   }
 
-  const tournament = tournamentRow ? tournamentFromRow(tournamentRow) : null;
+  const tournament = tournamentRow ? { ...tournamentFromRow(tournamentRow), entryDoubleValue: Number(tournamentRow.entry_value) * 2 } : null;
   if (tournament && isSupport) {
-    tournament.entryValue = Math.max(0, tournament.entryValue - supportDiscountFor('entry'));
-    tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon'));
+    tournament.entryDoubleValue = Math.max(0, tournament.entryValue * 2 - supportDiscountFor('entry', tournament.type, tournament.entryValue));
+    tournament.entryValue = Math.max(0, tournament.entryValue - supportDiscountFor('entry', tournament.type, tournament.entryValue));
+    tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon', tournament.type, tournament.addonValue));
   }
 
   return {
@@ -198,7 +199,7 @@ export async function POST(request: Request) {
       const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value };
       const amount = amountMap[kind];
       const isSupport = await isSupportProfile(db, admin.id);
-      const discount = isSupport ? supportDiscountFor(kind) : 0;
+      const discount = isSupport ? supportDiscountFor(kind, String(tournament.type), amount) : 0;
       const total = Math.max(0, amount * quantity - discount);
       const note = discount > 0 ? 'Desconto de apoio/dealer aplicado' : '';
 
