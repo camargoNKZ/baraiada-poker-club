@@ -282,14 +282,28 @@ export async function POST(request: Request) {
       const rake = rakeAmount(gross, current);
       const pool = gross - rake + Math.max(0, Number(current.prizeBonus) || 0);
       const prizeList = prizeTable(pool, current);
+      // Acordo de divisão: os que sobraram (todos premiados) combinam quanto cada um leva, sem precisar ser igual.
+      // A soma tem que fechar com o prêmio dessas posições; a classificação (pontos do ranking) segue a ordem confirmada.
+      let deal: Map<number, number> | null = null;
+      if (body.deal && typeof body.deal === 'object' && standing.length > 1) {
+        const entries = Object.entries(body.deal as Record<string, unknown>).map(([id, v]) => [Number(id), Math.round(Number(v))] as const);
+        const ids = new Set(standing.map((p) => Number(p.id)));
+        if (entries.length !== standing.length || entries.some(([id, v]) => !ids.has(id) || !(v >= 0))) return Response.json({ error: 'Informe o valor do acordo para cada jogador que ainda está no torneio.' }, { status: 400 });
+        if (standing.length > prizeList.length) return Response.json({ error: 'Acordo só quando todos os jogadores restantes estão na premiação.' }, { status: 400 });
+        const expected = prizeList.slice(0, standing.length).reduce((sum, v) => sum + v, 0);
+        const total = entries.reduce((sum, [, v]) => sum + v, 0);
+        if (total !== expected) return Response.json({ error: `A soma do acordo (${brl(total)}) precisa ser igual ao prêmio dessas posições (${brl(expected)}).` }, { status: 400 });
+        deal = new Map(entries);
+      }
       const resultsRows = ranked.map((p, index) => {
         const eligible = p.status === 'active' || Boolean(p.self_eliminated);
-        return { player_id: p.id, player_name: p.name, position: index + 1, points: eligible ? pointsForPosition(index + 1) : 0, prize_amount: prizeList[index] ?? 0 };
+        const prize = deal && deal.has(Number(p.id)) ? deal.get(Number(p.id))! : (prizeList[index] ?? 0);
+        return { player_id: p.id, player_name: p.name, position: index + 1, points: eligible ? pointsForPosition(index + 1) : 0, prize_amount: prize };
       });
       // Fecha o torneio e grava os resultados juntos; um segundo clique é recusado pelo banco.
       const { error } = await db.rpc('finish_tournament', { p_tournament_id: current.id, p_results: resultsRows });
       throwIfError(error);
-      audit = { tournamentId: current.id, action: 'finishTournament', summary: `Encerrou o torneio “${current.name}”: campeão ${resultsRows[0]?.player_name ?? '—'}, prêmio total ${brl(pool)}${rake ? ` (rake de ${brl(rake)} descontado)` : ''}`, details: { results: resultsRows, gross, rake, pool } };
+      audit = { tournamentId: current.id, action: 'finishTournament', summary: `Encerrou o torneio “${current.name}”: campeão ${resultsRows[0]?.player_name ?? '—'}, prêmio total ${brl(pool)}${rake ? ` (rake de ${brl(rake)} descontado)` : ''}${deal ? ` · acordo de divisão entre ${deal.size}: ${resultsRows.slice(0, deal.size).map((r) => `${r.player_name} ${brl(r.prize_amount)}`).join(', ')}` : ''}`, details: { results: resultsRows, gross, rake, pool, deal: deal ? Object.fromEntries(deal) : null } };
     }
 
     return respond();
