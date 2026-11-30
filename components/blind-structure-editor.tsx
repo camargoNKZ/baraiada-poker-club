@@ -16,7 +16,7 @@ const toRows = (levels: BlindLevel[]): Row[] => levels.map(({ id: _id, ...rest }
 
 // Editor da estrutura de blinds (somente administradores).
 // O componente pai usa a estrutura salva como `key`, então a tabela recarrega quando ela muda no servidor.
-export function BlindStructureEditor({ levels, currentIndex, saving, onSave }: { levels: BlindLevel[]; currentIndex: number; saving: boolean; onSave: (levels: Omit<BlindLevel, 'id'>[]) => Promise<boolean> }) {
+export function BlindStructureEditor({ levels, currentIndex, saving, onSave, startingStack }: { levels: BlindLevel[]; currentIndex: number; saving: boolean; onSave: (levels: Omit<BlindLevel, 'id'>[]) => Promise<boolean>; startingStack?: number | null }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(levels));
   const [dirty, setDirty] = useState(false);
   const [options, setOptions] = useState<GeneratorOptions>(defaultGeneratorOptions);
@@ -62,7 +62,7 @@ export function BlindStructureEditor({ levels, currentIndex, saving, onSave }: {
 
       {showGenerator && (
         <div className="border-b border-white/8 bg-black/10 p-5 sm:p-6">
-          <StructureSource confirmReplace={dirty} current={rows.map(({ key, ...rest }) => ({ ...rest, id: `r${key}` }))} onApply={(levels) => { setRows(toRows(levels)); setDirty(true); }} manual={<>
+          <StructureSource defaultStack={startingStack} confirmReplace={dirty} current={rows.map(({ key, ...rest }) => ({ ...rest, id: `r${key}` }))} onApply={(levels) => { setRows(toRows(levels)); setDirty(true); }} manual={<>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {option('totalLevels', 'Quantidade de níveis')}
             {option('levelMinutes', 'Duração do nível (min)')}

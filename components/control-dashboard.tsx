@@ -2,7 +2,9 @@
 
 import { Share2, ArrowDown, ArrowUp, Banknote, CircleDollarSign, Download, FileClock, Flag, LoaderCircle, PencilLine, ReceiptText, Save, Skull, Sparkles, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
+import { ChipsPanel } from '@/components/chips-panel';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
 import { useTournamentState } from '@/hooks/use-tournament-state';
 import type { Permissions } from '@/lib/admin-auth';
@@ -43,7 +45,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   useEffect(() => {
     const t = state?.tournament;
     if (!t) return;
-    setForm({ name: t.name, type: t.type, pixKey: t.pixKey ?? '', entryValue: String(t.entryValue / 100), reentryValue: String(t.reentryValue / 100), addonValue: String(t.addonValue / 100), payoutPlaces: String(t.payoutPlaces), levelMinutes: String(t.levelMinutes), smallBlind: String(t.smallBlind), bigBlind: String(t.bigBlind), ante: String(t.ante) });
+    setForm({ name: t.name, type: t.type, maxBuyins: t.maxBuyins ? String(t.maxBuyins) : '3', pixKey: t.pixKey ?? '', entryValue: String(t.entryValue / 100), reentryValue: String(t.reentryValue / 100), addonValue: String(t.addonValue / 100), payoutPlaces: String(t.payoutPlaces), levelMinutes: String(t.levelMinutes), smallBlind: String(t.smallBlind), bigBlind: String(t.bigBlind), ante: String(t.ante) });
     setPercentages(payoutPercentagesOf(t).map(String));
     setRake({ enabled: t.rakeEnabled, percent: t.rakePercent ? String(t.rakePercent) : '' });
   }, [state?.tournament?.updatedAt]);
@@ -199,13 +201,14 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       </section>
       </> : <>
       {state.tournament.timerStartedAt || state.players.length ? <p className="mb-4 rounded-xl border border-[#e3c578]/25 bg-[#e3c578]/8 px-4 py-3 text-xs text-[#e3c578]">O torneio já começou: mudanças aqui valem a partir de agora (valores novos só para os próximos lançamentos).</p> : null}
-      {can.admin && <div id="blinds" className="scroll-mt-[136px]"><BlindStructureEditor key={JSON.stringify(levelsOf(state.tournament))} levels={levelsOf(state.tournament)} currentIndex={clockAt(state.tournament, now + serverOffset).index} saving={saving} onSave={(levels) => mutate({ action: 'saveBlindStructure', levels })} /></div>}
+      {can.admin && <ChipsPanel key={`${state.tournament.id}-${state.tournament.startingStack}-${state.tournament.addonChips}`} entryValue={state.tournament.entryValue} addonValue={state.tournament.addonValue} startingStack={state.tournament.startingStack ?? null} addonChips={state.tournament.addonChips ?? null} saving={saving} onSave={(values) => mutate({ action: 'saveChips', ...values })} />}
+      {can.admin && <div id="blinds" className="scroll-mt-[136px]"><BlindStructureEditor startingStack={state.tournament.startingStack ?? null} key={JSON.stringify(levelsOf(state.tournament))} levels={levelsOf(state.tournament)} currentIndex={clockAt(state.tournament, now + serverOffset).index} saving={saving} onSave={(levels) => mutate({ action: 'saveBlindStructure', levels })} /></div>}
       <section className={`grid gap-4 ${can.admin ? 'xl:grid-cols-[1.25fr_.75fr]' : ''}`}>
         {can.admin && <form id="configuracao" onSubmit={saveSettings} className="panel scroll-mt-[136px] rounded-[22px] border border-white/8 p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-white">Configuração do torneio</h2><p className="mt-1 text-xs text-[#718a81]">Valores padrão usados nos novos lançamentos</p></div><Button type="submit" disabled={saving || !percentOk || !rakeOk} className="h-9 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> Salvar</Button></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className={`sm:col-span-2 ${labelClass}`}>Nome do torneio<input className={fieldClass} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label className={labelClass}>Tipo<select className={fieldClass} value={form.type || ''} onChange={(e) => setForm({ ...form, type: e.target.value })}><option>Freezeout</option><option>Reentrada limitada</option><option>Reentrada ilimitada</option><option>Progressive Knockout</option><option>Satélite</option></select></label>
+            <label className={labelClass}>Tipo<select className={fieldClass} value={form.type || ''} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TOURNAMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>{form.type === 'Reentrada limitada' && <label className={labelClass}>Limite de entradas + reentradas<input type="number" min="2" max="20" className={fieldClass} value={form.maxBuyins || ''} onChange={(e) => setForm({ ...form, maxBuyins: e.target.value })} /></label>}<p className="text-[11px] text-[#8da79e] sm:col-span-full">{typeDescription(form.type || '', Number(form.maxBuyins) || null)}. A entrada ou reentrada dupla conta como 2.</p>
             {[['entryValue', 'Entrada padrão (R$)'], ['reentryValue', 'Reentrada padrão (R$)'], ['addonValue', 'Add-on padrão (R$)']].map(([key, label]) => <label key={key} className={labelClass}>{label}<input min="0" type="number" className={fieldClass} value={form[key] || ''} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
             <label className={`sm:col-span-2 lg:col-span-3 ${labelClass}`}>Chave Pix para receber os pagamentos<input placeholder="CPF, telefone, e-mail ou chave aleatória" maxLength={140} className={fieldClass} value={form.pixKey || ''} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} /></label>
           </div>

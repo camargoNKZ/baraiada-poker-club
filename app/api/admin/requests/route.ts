@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value };
       const amount = amountMap[req.kind];
       const isSupport = await isSupportProfile(db, player.profile_id);
-      const discount = isSupport ? supportDiscountFor(req.kind) : 0;
+      const discount = isSupport ? supportDiscountFor(req.kind, String(tournament.type), amount) : 0;
       const total = Math.max(0, amount * req.quantity - discount);
       const note = discount > 0 ? [req.note, 'Desconto de apoio/dealer aplicado'].filter(Boolean).join(' — ') : (req.note || '');
 

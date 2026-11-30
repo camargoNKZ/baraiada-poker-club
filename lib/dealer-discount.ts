@@ -25,9 +25,18 @@ export async function isSupportProfile(db: Db, profileId: string | null, tournam
   return Boolean(await tournamentRoleOf(db, profileId, tournamentId));
 }
 
-export function supportDiscountFor(kind: string) {
-  if (kind === 'entry') return SUPPORT_ENTRY_DISCOUNT;
-  if (kind === 'addon') return SUPPORT_ADDON_DISCOUNT;
+// Desconto da equipe (dealer/financeiro) no torneio:
+// - Reentrada ilimitada: isenção total de UMA entrada (o buy-in, qualquer que seja o valor) e 50% do add-on.
+//   Reentradas são pagas normalmente.
+// - Demais tipos: desconto fixo de R$ 10 na entrada e R$ 30 no add-on (regra anterior).
+export function supportDiscountFor(kind: string, type: string, unitAmount: number) {
+  if (type === 'Reentrada ilimitada') {
+    if (kind === 'entry') return Math.max(0, unitAmount);
+    if (kind === 'addon') return Math.max(0, Math.round(unitAmount / 2));
+    return 0;
+  }
+  if (kind === 'entry') return Math.min(unitAmount, SUPPORT_ENTRY_DISCOUNT);
+  if (kind === 'addon') return Math.min(unitAmount, SUPPORT_ADDON_DISCOUNT);
   return 0;
 }
 
@@ -40,7 +49,7 @@ export async function supportRoleLabel(db: Db, profileId: string) {
 
 // Reaplica (ou remove) o desconto nos lançamentos do torneio ativo quando o cargo muda.
 export async function recomputeSupportTransactions(db: Db, profileId: string) {
-  const tournamentResult = await db.from('tournaments').select('id').eq('status', 'active').maybeSingle();
+  const tournamentResult = await db.from('tournaments').select('id, type').eq('status', 'active').maybeSingle();
   if (tournamentResult.error) throw tournamentResult.error;
   const tournament = tournamentResult.data;
   if (!tournament) return;
@@ -55,7 +64,7 @@ export async function recomputeSupportTransactions(db: Db, profileId: string) {
   if (txResult.error) throw txResult.error;
 
   for (const tx of txResult.data ?? []) {
-    const discount = isSupport ? supportDiscountFor(tx.kind) : 0;
+    const discount = isSupport ? supportDiscountFor(tx.kind, String(tournament.type), tx.unit_amount) : 0;
     const total = Math.max(0, tx.unit_amount * tx.quantity - discount);
     const baseNote = String(tx.note ?? '').replace(/( — )?Desconto de apoio\/dealer aplicado/, '').trim();
     const note = discount > 0 ? [baseNote, 'Desconto de apoio/dealer aplicado'].filter(Boolean).join(' — ') : baseNote;

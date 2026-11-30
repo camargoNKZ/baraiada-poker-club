@@ -75,7 +75,8 @@ test('sugestão por duração cabe no tempo e sobe sempre', () => {
   }
 });
 
-import { chipDistribution, recommendedDepth } from '@/lib/blind-suggest';
+import { recommendedDepth } from '@/lib/blind-suggest';
+import { buildStack } from '@/lib/chips';
 
 test('stack inicial dentro da faixa recomendada e fichas somando o stack', () => {
   for (const hours of [2, 3, 4, 5, 6]) {
@@ -87,7 +88,9 @@ test('stack inicial dentro da faixa recomendada e fichas somando o stack', () =>
       assert.ok(s.chips.length >= 2 && s.chips.length <= 4);
     }
   }
-  assert.deepEqual(chipDistribution(20000, 100, 200).map((c) => c.value), [100, 500, 1000, 5000]);
+  assert.deepEqual(buildStack(20000, [100, 500, 1000, 5000, 25000, 100000]).chips.map((c) => c.value), [100, 500, 1000, 5000]);
+  // Com fichas de 25, o small blind pode começar em 25.
+  assert.equal(suggestStructure({ hours: 5, players: 12, stack: 20000, chips: [25, 100, 500, 1000] }).levels[0].smallBlind % 25, 0);
   for (const hours of [2, 3, 4, 5, 6]) for (const l of suggestStructure({ hours, players: 20, stack: 20000 }).levels) if (l.kind === 'level') {
     assert.equal(l.smallBlind % 100, 0, `small ${l.smallBlind}`); assert.equal(l.bigBlind % 100, 0); assert.equal(l.ante % 100, 0);
   }

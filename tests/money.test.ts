@@ -66,3 +66,47 @@ test('saldo do jogador: cobrado − pago, sem estornos', () => {
 test('pontos do ranking por posição', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(pointsForPosition), [10, 7, 5, 3, 1, 0]);
 });
+
+import { buyinBlockedReason, remainingBuyins } from '@/lib/tournament-type';
+
+test('regras por tipo de torneio', () => {
+  assert.ok(buyinBlockedReason('Freezeout', null, 'reentry', 1, 1, 0));
+  assert.ok(buyinBlockedReason('Freezeout', null, 'entry', 2, 0, 0));
+  assert.equal(buyinBlockedReason('Freezeout', null, 'entry', 1, 0, 0), null);
+  assert.equal(buyinBlockedReason('Freezeout', null, 'addon', 1, 1, 0), null);
+  assert.equal(buyinBlockedReason('Reentrada limitada', 3, 'reentry', 2, 1, 0), null);
+  assert.ok(buyinBlockedReason('Reentrada limitada', 3, 'reentry', 2, 1, 1));
+  assert.equal(remainingBuyins('Reentrada limitada', 3, 1, 1), 1);
+  assert.equal(remainingBuyins('Reentrada ilimitada', null, 1, 9), null);
+  assert.equal(buyinBlockedReason('Reentrada ilimitada', null, 'reentry', 2, 1, 30), null);
+});
+
+import { addonRecommendation, buildStack } from '@/lib/chips';
+import { supportDiscountFor } from '@/lib/dealer-discount';
+
+test('montar stack com as fichas do clube fecha o valor exato', () => {
+  const chips = [100, 500, 1000, 5000, 25000, 100000];
+  for (const stack of [10000, 20000, 25000, 30000, 50000, 100000, 12300]) {
+    const r = buildStack(stack, chips);
+    assert.equal(r.chips.reduce((s, c) => s + c.value * c.count, 0) + r.rest, stack);
+    assert.equal(r.rest, 0);
+    assert.ok(r.total <= 60, `${stack}: ${r.total} fichas`);
+  }
+  assert.equal(buildStack(10050, chips).rest, 50);
+});
+
+test('recomendação de add-on pela proporção de preço', () => {
+  const r = addonRecommendation(5000, 3000, 20000, [100, 500, 1000, 5000])!;
+  assert.equal(r.minPercent, 60);
+  assert.equal(r.maxPercent, 90);
+  assert.ok(r.recommendedPercent >= 60 && r.recommendedPercent <= 90);
+  assert.equal(r.recommendedChips % 500, 0);
+  assert.equal(addonRecommendation(0, 3000, 20000, [100]), null);
+});
+
+test('desconto da equipe: ilimitada isenta a entrada e 50% do add-on', () => {
+  assert.equal(supportDiscountFor('entry', 'Reentrada ilimitada', 5000), 5000);
+  assert.equal(supportDiscountFor('addon', 'Reentrada ilimitada', 3000), 1500);
+  assert.equal(supportDiscountFor('reentry', 'Reentrada ilimitada', 5000), 0);
+  assert.equal(supportDiscountFor('entry', 'Freezeout', 5000), 1000);
+});

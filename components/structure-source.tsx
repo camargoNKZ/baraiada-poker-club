@@ -20,14 +20,16 @@ export function describe(levels: BlindLevel[]) {
 }
 
 // Escolha da estrutura de blinds: sugestão pela duração, um dos 4 modelos salvos ou o gerador manual.
-export function StructureSource({ current, onApply, manual, confirmReplace = false }: { current: BlindLevel[]; onApply: (levels: BlindLevel[]) => void; manual?: ReactNode; confirmReplace?: boolean }) {
+export function StructureSource({ current, onApply, manual, confirmReplace = false, defaultStack }: { current: BlindLevel[]; onApply: (levels: BlindLevel[]) => void; manual?: ReactNode; confirmReplace?: boolean; defaultStack?: number | null }) {
   const [mode, setMode] = useState<Mode>('suggest');
-  const [input, setInput] = useState({ hours: '3', players: '12', stack: '20000' });
+  const [input, setInput] = useState({ hours: '3', players: '12', stack: String(defaultStack || 20000) });
+  const [chips, setChips] = useState<number[]>([]);
+  useEffect(() => { void fetch('/api/settings/chips', { cache: 'no-store' }).then((r) => r.json()).then((d: { chips?: number[] }) => { if (d.chips?.length) setChips(d.chips); }).catch(() => undefined); }, []);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  const suggestion = useMemo(() => suggestStructure({ hours: Number(input.hours), players: Number(input.players), stack: Number(input.stack) }), [input]);
+  const suggestion = useMemo(() => suggestStructure({ hours: Number(input.hours), players: Number(input.players), stack: Number(input.stack), chips }), [input, chips]);
 
   const load = useCallback(async () => {
     try {
@@ -83,14 +85,14 @@ export function StructureSource({ current, onApply, manual, confirmReplace = fal
       </div>
 
       {mode === 'suggest' && <div className="mt-4">
-        <p className="text-xs text-[#8da79e]">Escolha quanto tempo o torneio deve durar. A estrutura segue o padrão dos torneios ao vivo: stack inicial de 50 BB (turbo) a 150 BB (main event), subida num ritmo constante, intervalo a cada ~1h30 e ante a partir do 4º nível. Com as fichas do clube (100, 500, 1.000, 5.000, 25.000 e 100.000) o small blind mínimo é 100, então os stacks ideais são 10.000 (turbo), 20.000 (padrão), 25.000 (deep) e 30.000 (main event).</p>
+        <p className="text-xs text-[#8da79e]">Escolha quanto tempo o torneio deve durar. A estrutura segue o padrão dos torneios ao vivo: stack inicial de 50 BB (turbo) a 150 BB (main event), subida num ritmo constante, intervalo a cada ~1h30 e ante a partir do 4º nível. Os blinds usam as fichas do clube (Configuração → Fichas): o small blind mínimo é a menor ficha.</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {PRESETS.map((p) => <button key={p.key} type="button" onClick={() => setInput({ ...input, hours: String(p.hours) })} className={`rounded-xl border p-3 text-left transition ${hours === p.hours ? 'border-[#d7b66a] bg-[#d7b66a]/12' : 'border-white/10 hover:bg-white/5'}`}><p className="text-sm font-semibold text-white">{p.label} · {p.hours}h</p><p className="mt-0.5 text-[11px] text-[#8da79e]">{p.detail}</p></button>)}
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={labelClass}>Duração desejada (horas)<input type="number" min="1" max="12" step="any" className={fieldClass} value={input.hours} onChange={(e) => setInput({ ...input, hours: e.target.value })} /></label>
           <label className={labelClass}>Jogadores esperados<input type="number" min="2" max="500" className={fieldClass} value={input.players} onChange={(e) => setInput({ ...input, players: e.target.value })} /></label>
-          <label className={labelClass}>Fichas iniciais (stack)<input type="number" min="100" step="any" className={fieldClass} value={input.stack} onChange={(e) => setInput({ ...input, stack: e.target.value })} /><span className={`mt-1 block text-[11px] font-semibold normal-case tracking-normal ${suggestion.depthBB >= range.min && suggestion.depthBB <= range.max ? 'text-[#65d19e]' : 'text-[#e3c578]'}`}>= {suggestion.depthBB} BB · recomendado para {range.label}: {range.min}–{range.max} BB{suggestion.depthBB < range.min ? ` · com small blind mínimo de 100, use ${fmt(suggestion.recommendedStack)} fichas` : ''}</span></label>
+          <label className={labelClass}>Fichas iniciais (stack)<input type="number" min="100" step="any" className={fieldClass} value={input.stack} onChange={(e) => setInput({ ...input, stack: e.target.value })} /><span className={`mt-1 block text-[11px] font-semibold normal-case tracking-normal ${suggestion.depthBB >= range.min && suggestion.depthBB <= range.max ? 'text-[#65d19e]' : 'text-[#e3c578]'}`}>= {suggestion.depthBB} BB · recomendado para {range.label}: {range.min}–{range.max} BB{suggestion.depthBB < range.min ? ` · com o small blind mínimo de ${fmt(chips[0] ?? 100)}, use ${fmt(suggestion.recommendedStack)} fichas` : ''}</span></label>
         </div>
         <div className="mt-3 rounded-xl border border-[#d7b66a]/25 bg-[#d7b66a]/[.06] p-4">
           <p className="text-sm font-semibold text-white">{suggestion.plannedLevels} níveis de {suggestion.levelMinutes} min · intervalo de {suggestion.breakMinutes} min a cada {suggestion.levelsPerBreak} níveis</p>
