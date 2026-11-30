@@ -1,11 +1,8 @@
 'use client';
 import { DEFAULT_MAX_BUYINS, normalizeType, TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 
-import { Layers, Sparkles, Wand2, X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { StructureSource } from '@/components/structure-source';
-import { suggestStructure } from '@/lib/blind-suggest';
-import { type BlindLevel, defaultGeneratorOptions, type GeneratorOptions, generateStructure } from '@/lib/blinds';
 import { defaultPercentages, money, percentagesTotal, type TournamentTemplate } from '@/lib/tournament';
 
 const fieldClass = 'mt-2 h-10 w-full rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white outline-none placeholder:text-[#526960] focus:border-[#d7b66a]/60';
@@ -24,20 +21,12 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
     pixKey: template?.pixKey ?? '', rakeEnabled: template?.rakeEnabled ?? false, rakePercent: template?.rakePercent ? String(template.rakePercent) : '',
   });
   const [percentages, setPercentages] = useState<string[]>((template?.payoutPercentages?.length ? template.payoutPercentages : defaultPercentages(3)).map(String));
-  const previousLevels = template?.blindLevels ?? [];
-  const [generator, setGenerator] = useState<GeneratorOptions>(defaultGeneratorOptions);
-  // Começa com a estrutura do último torneio; se não houver, com a sugestão padrão de 3 horas.
-  const [levels, setLevels] = useState<BlindLevel[]>(() => previousLevels.length > 1 ? previousLevels : suggestStructure({ hours: 3, players: 12, stack: 20000 }).levels);
-  const [levelsLabel, setLevelsLabel] = useState(previousLevels.length > 1 ? 'a do último torneio' : 'sugestão de 3h');
 
   const numbers = percentages.map((v) => Number(v) || 0);
   const sum = percentagesTotal(numbers);
   const percentOk = numbers.length > 0 && Math.abs(sum - 100) < 0.01;
   const rakeOk = !form.rakeEnabled || (Number(form.rakePercent) > 0 && Number(form.rakePercent) <= 50);
-  const canSubmit = form.name.trim().length > 0 && percentOk && rakeOk && levels.some((l) => l.kind === 'level');
-  const levelCount = levels.filter((l) => l.kind === 'level').length;
-  const breakCount = levels.filter((l) => l.kind === 'break').length;
-  const firstLevel = levels.find((l) => l.kind === 'level');
+  const canSubmit = form.name.trim().length > 0 && percentOk && rakeOk ;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -46,17 +35,16 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
       name: form.name.trim(), type: form.type, maxBuyins: Number(form.maxBuyins) || DEFAULT_MAX_BUYINS,
       entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100),
       pixKey: form.pixKey.trim(), rakeEnabled: form.rakeEnabled, rakePercent: form.rakeEnabled ? Number(form.rakePercent) : 0,
-      payoutPercentages: numbers, levels,
+      payoutPercentages: numbers,
     });
   }
 
-  const gen = (key: keyof GeneratorOptions, label: string) => <label className={labelClass}>{label}<input type="number" min="0" className={fieldClass} value={String(generator[key])} onChange={(e) => setGenerator({ ...generator, [key]: Number(e.target.value) })} /></label>;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[#020b08]/80 p-4 backdrop-blur-sm sm:p-8">
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="new-t-title" className="mx-auto w-full max-w-3xl text-left rounded-[22px] border border-white/10 bg-[#0c281f] p-5 shadow-2xl sm:p-7">
         <div className="mb-5 flex items-start justify-between gap-3">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Começar novo torneio</p><h2 id="new-t-title" className="mt-2 text-2xl font-semibold text-white">Configure antes de abrir</h2><p className="mt-1 text-xs text-[#8da79e]">Os valores vêm do último torneio. Tudo isso pode ser ajustado depois em Configuração do torneio.</p></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Começar novo torneio</p><h2 id="new-t-title" className="mt-2 text-2xl font-semibold text-white">Configure antes de abrir</h2><p className="mt-1 text-xs text-[#8da79e]">Valores e premiação. A estrutura de blinds e as fichas vêm da preparação na aba Controle.</p></div>
           <button type="button" aria-label="Fechar" onClick={onCancel} className="grid size-8 shrink-0 place-items-center rounded-full border border-white/8 text-[#8da79e] hover:text-white"><X className="size-4" /></button>
         </div>
 
@@ -76,17 +64,6 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
             <label className={labelClass}>Lugares<input aria-label="Lugares premiados" type="number" min="1" max="20" className={`${fieldClass} w-24`} value={percentages.length || ''} onChange={(e) => setPercentages(defaultPercentages(Math.max(1, Math.min(20, Number(e.target.value) || 1))).map(String))} /></label></div>
           <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{percentages.map((value, index) => <label key={index} className="rounded-xl border border-white/8 bg-black/10 px-3 py-2"><span className="text-[10px] font-bold uppercase tracking-[.12em] text-[#d7b66a]">{index + 1}º</span><span className="mt-1 flex items-center gap-1"><input aria-label={`Percentual do ${index + 1}º lugar`} type="number" min="0" max="100" step="0.01" value={value} onChange={(e) => setPercentages(percentages.map((item, i) => i === index ? e.target.value : item))} className="h-8 w-full rounded-lg border border-white/10 bg-[#081f18] px-2 text-right font-mono text-sm text-white outline-none" /><span className="text-xs text-[#789087]">%</span></span></label>)}</div>
           <p className={`mt-2 text-xs font-semibold ${percentOk ? 'text-[#65d19e]' : 'text-[#e5a0a0]'}`}>Total: {sum.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%</p>
-        </div>
-
-        <div className="mt-6 border-t border-white/8 pt-5">
-          <div className="flex items-center gap-2"><Layers className="size-4 text-[#d7b66a]" /><h3 className="text-sm font-semibold text-white">Estrutura de blinds</h3></div>
-          <p className="mt-1 text-xs text-[#8da79e]">Em uso: <strong className="text-white">{levelsLabel}</strong>{previousLevels.length > 1 && levelsLabel !== 'a do último torneio' && <> · <button type="button" onClick={() => { setLevels(previousLevels); setLevelsLabel('a do último torneio'); }} className="underline hover:text-white">voltar para a do último torneio</button></>}</p>
-          <div className="mt-3"><StructureSource current={levels} onApply={(next) => { setLevels(next); setLevelsLabel('escolhida acima'); }} manual={<><div className="grid gap-3 sm:grid-cols-4">
-            {gen('totalLevels', 'Níveis')}{gen('levelMinutes', 'Minutos por nível')}{gen('levelsPerBreak', 'Níveis até o intervalo')}{gen('breakMinutes', 'Minutos de intervalo')}
-            {gen('startSmall', 'Small blind inicial')}{gen('startBig', 'Big blind inicial')}{gen('increasePercent', 'Aumento por nível (%)')}
-            <label className={labelClass}>Ante<select className={fieldClass} value={generator.ante} onChange={(e) => setGenerator({ ...generator, ante: e.target.value as GeneratorOptions['ante'] })}><option value="bb">Igual ao BB</option><option value="sb">Igual ao SB</option><option value="none">Sem ante</option></select></label>
-          </div><button type="button" onClick={() => { setLevels(generateStructure(generator)); setLevelsLabel('gerada manualmente'); }} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#d7b66a] px-3 text-xs font-bold text-[#14251e]"><Wand2 className="size-3.5" /> Gerar</button></>} /></div>
-          <p className="mt-3 text-xs text-[#8da79e]">{levelCount} níveis · {breakCount} intervalos{firstLevel ? ` · começa em ${firstLevel.smallBlind}/${firstLevel.bigBlind}, ${firstLevel.durationMinutes} min por nível` : ''}. Ajuste nível a nível depois, em Estrutura de blinds.</p>
         </div>
 
         {error && <p className="mt-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</p>}
