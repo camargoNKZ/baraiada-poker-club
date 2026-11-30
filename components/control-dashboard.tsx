@@ -4,6 +4,7 @@ import { Share2, ArrowDown, ArrowUp, Banknote, CircleDollarSign, Download, FileC
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
+import { BubbleSaveCard } from '@/components/bubble-save-card';
 import { ChipsPanel } from '@/components/chips-panel';
 import { PaymentClaimsPanel } from '@/components/payment-claims-panel';
 import { RequestsPanel } from '@/components/requests-panel';
@@ -15,7 +16,7 @@ import { BlindStructureEditor, type SaveHandle } from '@/components/blind-struct
 import { NewTournamentForm } from '@/components/new-tournament-form';
 import { TournamentClock, useNow } from '@/components/tournament-clock';
 import { clockAt, levelsOf } from '@/lib/blinds';
-import { defaultPercentages, money, netPrizePool, payoutPercentagesOf, rakeAmount, payouts, percentagesTotal, playerAccounting, prizePool } from '@/lib/tournament';
+import { bubbleSavesOf, defaultPercentages, money, netPrizePool, payoutPercentagesOf, prizeTable, rakeAmount, percentagesTotal, playerAccounting, prizePool } from '@/lib/tournament';
 
 const fieldClass = 'mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white outline-none placeholder:text-[#526960] focus:border-[#d7b66a]/60';
 const labelClass = 'text-[10px] font-bold uppercase tracking-[0.13em] text-[#789087]';
@@ -67,13 +68,16 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   const percentNumbers = percentages.map((value) => Number(value) || 0);
   const percentSum = percentagesTotal(percentNumbers);
   const percentOk = percentNumbers.length > 0 && Math.abs(percentSum - 100) < 0.01;
-  const awards = useMemo(() => payouts(pool, percentOk ? { payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers } : (state?.tournament ?? { payoutPlaces: 1, payoutPercentages: [] })), [pool, percentages, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const awards = useMemo(() => prizeTable(pool, { ...(percentOk ? { payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers } : (state?.tournament ?? { payoutPlaces: 1, payoutPercentages: [] })), bubbleSaves: state?.tournament?.bubbleSaves }), [pool, percentages, state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function setPlaces(count: number) {
     const places = Math.max(1, Math.min(20, Math.floor(count) || 1));
     setPercentages(defaultPercentages(places).map(String));
   }
   const activePlayers = state?.players.filter((item) => item.status === 'active').length ?? 0;
+  // Bolha (reentradas fechadas): a até 2 eliminações da premiação, o admin decide se "salva" o próximo colocado.
+  const savesNow = state?.tournament ? bubbleSavesOf(state.tournament) : [];
+  const bubbleDecision = Boolean(state?.tournament) && !rebuyOpen && activePlayers > 1 && activePlayers <= awards.length + 2 && (activePlayers > awards.length || savesNow.length > 0);
   const registeredPlayers = state?.players.filter((item) => item.status === 'registered').length ?? 0;
 
   // Um único "Salvar alterações" na aba Configuração: torneio, estrutura de blinds e fichas.
@@ -191,6 +195,8 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
 
       {tab === 'live' || !can.admin ? <>
       <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} /></div>
+      {/* Decisão da bolha: "salvar" o próximo colocado com um valor fixo (costume do home game). */}
+      {can.admin && bubbleDecision && <BubbleSaveCard place={awards.length + 1} players={activePlayers} paid={awards.length} suggestion={state.tournament.entryValue} saves={bubbleSavesOf(state.tournament)} saving={saving} onSave={(amount) => mutate({ action: 'bubbleSave', amount })} onUndo={() => mutate({ action: 'removeBubbleSave' })} />}
       {/* Solicitações e pagamentos informados (antes era uma página separada). */}
       {can.finance && <div id="solicitacoes" className="scroll-mt-[136px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>}
       <section id="resumo" className="mb-4 grid scroll-mt-[136px] grid-cols-2 gap-3 xl:grid-cols-4">
