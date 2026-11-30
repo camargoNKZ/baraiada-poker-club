@@ -2,7 +2,7 @@
 // - Arquivos fixos do app (JS/CSS com hash, ícones, fontes): guardados no aparelho para abrir rápido.
 // - Páginas: sempre da rede; sem conexão, mostra /offline.html.
 // - Dados (/api) e áudios do Supabase: nunca guardados, para não mostrar valor velho.
-const VERSION = 'baraiada-v2';
+const VERSION = 'baraiada-v3';
 const STATIC_CACHE = `${VERSION}-static`;
 const PRECACHE = ['/offline.html', '/baraiada-logo.jpg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
@@ -47,4 +47,32 @@ self.addEventListener('fetch', (event) => {
       }),
     );
   }
+});
+
+// Notificações da troca de nível (enviadas pelo servidor). Tocam o som de notificação do celular
+// mesmo com o app fechado ou a tela bloqueada.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: event.data ? event.data.text() : 'Baraiada' }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'Baraiada Poker Club', {
+    body: data.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || 'baraiada',
+    renotify: true,
+    requireInteraction: false,
+    silent: false,
+    vibrate: [400, 150, 400, 150, 400],
+    data: { url: data.url || '/painel' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/painel';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    const open = windows.find((w) => new URL(w.url).pathname === target);
+    if (open) return open.focus();
+    return self.clients.openWindow(target);
+  }));
 });

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTournamentState } from '@/hooks/use-tournament-state';
 import { clockAt, formatClock, levelsOf } from '@/lib/blinds';
 import { money, netPrizePool, payouts, prizePool } from '@/lib/tournament';
+import { PushToggle } from '@/components/push-toggle';
+import { keepScreenOn, playSound, playTones, preloadSound, releaseScreen, unlockSound } from '@/lib/sound';
 
 const n = (value: number) => value.toLocaleString('pt-BR');
 
@@ -28,61 +30,47 @@ function BreakLayer({ active, background, fixed = false }: { active: boolean; ba
 // Som oficial de troca de nível dos torneios (bucket tournament-assets).
 const DEFAULT_ALERT_AUDIO = 'blind-alert-4bb4b357-141c-4962-8eff-15ad9a484c4a.ogg';
 
+const assetUrl = (path: string) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/tournament-assets/${encodeURIComponent(path)}`;
+
 // Toca o alerta de troca de nível; se o áudio não carregar, toca um bipe.
-function playAlert(configuredPath: string) {
-  const audioPath = configuredPath || DEFAULT_ALERT_AUDIO;
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (audioPath && base) {
-    const audio = new Audio(`${base}/storage/v1/object/public/tournament-assets/${encodeURIComponent(audioPath)}`);
-    audio.play().catch(() => beep());
-    return;
-  }
-  beep();
+async function playAlert(configuredPath: string) {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(await playSound(assetUrl(configuredPath || DEFAULT_ALERT_AUDIO)))) beep();
 }
 
 // Áudio especial do primeiro intervalo, tocado logo depois do carrilhão.
 const FIRST_BREAK_AUDIO = 'first-break.ogg';
 const CHIME_MS = 2000;
 
-function playAsset(path: string) {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!base) return;
-  new Audio(`${base}/storage/v1/object/public/tournament-assets/${encodeURIComponent(path)}`).play().catch(() => undefined);
-}
-
 // Som do intervalo: carrilhão suave de três notas descendentes (diferente do alerta de nível).
 function breakChime() {
-  try {
-    const context = new AudioContext();
-    [[784, 0], [659.25, 0.45], [523.25, 0.9]].forEach(([frequency, offset]) => {
-      const oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = 'sine'; oscillator.frequency.value = frequency;
-      oscillator.connect(gain); gain.connect(context.destination);
-      const startAt = context.currentTime + offset;
-      gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.exponentialRampToValueAtTime(0.3, startAt + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 1.4);
-      oscillator.start(startAt); oscillator.stop(startAt + 1.45);
-    });
-  } catch { /* navegador sem áudio */ }
+  void playTones([[784, 0], [659.25, 0.45], [523.25, 0.9]].map(([frequency, at]) => ({ frequency, at, length: 1.4, volume: 0.3 })));
 }
 
 function beep() {
-  try {
-    const context = new AudioContext();
-    [0, 0.35, 0.7].forEach((offset) => {
-      const oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.frequency.value = 880; oscillator.connect(gain); gain.connect(context.destination);
-      gain.gain.setValueAtTime(0.25, context.currentTime + offset); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + offset + 0.3);
-      oscillator.start(context.currentTime + offset); oscillator.stop(context.currentTime + offset + 0.3);
-    });
-  } catch { /* navegador sem áudio */ }
+  void playTones([0, 0.35, 0.7].map((at) => ({ frequency: 880, at, length: 0.3, volume: 0.25, type: 'square' as OscillatorType })));
 }
 
 export function DisplayBoard() {
   const { state, error, serverOffset } = useTournamentState(5000);
   const [soundOn, setSoundOn] = useState(false);
   const lastIndex = useRef<number | null>(null);
+
+  // "Ativar som": libera o áudio no toque, baixa os sons e mantém a tela acesa.
+  async function enableSound() {
+    await unlockSound();
+    setSoundOn(true);
+    const alertPath = state?.tournament?.alertAudioPath || DEFAULT_ALERT_AUDIO;
+    void preloadSound(assetUrl(FIRST_BREAK_AUDIO));
+    await playAlert(alertPath);
+    void keepScreenOn();
+  }
+  // Ao voltar para o painel (desbloqueou a tela, trocou de app), retoma a tela acesa e o áudio.
+  useEffect(() => {
+    if (!soundOn) return;
+    const onVisible = () => { if (document.visibilityState === 'visible') { void keepScreenOn(); void unlockSound(); } };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { document.removeEventListener('visibilitychange', onVisible); releaseScreen(); };
+  }, [soundOn]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   // Premiação já sem o rake (se ligado).
@@ -99,9 +87,9 @@ export function DisplayBoard() {
         breakChime();
         // No primeiro intervalo do torneio, o áudio especial toca depois das 3 notas.
         const firstBreak = levelsOf(state!.tournament!).findIndex((level) => level.kind === 'break');
-        if (clock.index === firstBreak) window.setTimeout(() => playAsset(FIRST_BREAK_AUDIO), CHIME_MS);
+        if (clock.index === firstBreak) window.setTimeout(() => void playSound(assetUrl(FIRST_BREAK_AUDIO)), CHIME_MS);
       }
-      else playAlert(state?.tournament?.alertAudioPath ?? '');
+      else void playAlert(state?.tournament?.alertAudioPath ?? '');
     }
     lastIndex.current = clock.index;
   }, [clock?.index]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,9 +106,9 @@ export function DisplayBoard() {
   return (
     <main className={`display-bg relative isolate min-h-screen p-5 text-[#f0e1b5] lg:p-8 ${isBreak ? 'break-mode' : ''}`}>
       <BreakLayer fixed active={isBreak} background={BREAK_LAYER.page} />
-      <header className="mx-auto mb-5 flex max-w-[1700px] items-center justify-between gap-3 border-b border-[#c9a45a]/20 pb-5">
+      <header className="mx-auto mb-5 flex max-w-[1700px] flex-wrap items-center justify-between gap-3 border-b border-[#c9a45a]/20 pb-5">
         <div className="flex items-center gap-3"><span className="size-14 overflow-hidden rounded-full border-2 border-[#c9a45a]/60 shadow-[0_0_22px_rgba(201,164,90,.12)]"><img src="/baraiada-logo.jpg" alt="Baraiada Poker Club" width="56" height="56" className="size-full object-cover" /></span><div><p className="font-heading text-xl font-bold uppercase tracking-[.08em]">Baraiada</p><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#c9a45a]">Poker Club · Since 2025</p></div></div>
-        <div className="flex shrink-0 items-center gap-2">{!soundOn && <button onClick={() => { setSoundOn(true); playAlert(state?.tournament?.alertAudioPath ?? ''); }} className="flex items-center gap-2 rounded-full border border-[#c9a45a]/40 bg-[#c9a45a]/10 px-4 py-2 text-xs font-semibold text-[#f0e1b5] hover:bg-[#c9a45a]/20"><Volume2 className="size-4" /> Ativar som</button>}<Link href="/controle" className="hidden rounded-full border sm:inline-flex border-[#c9a45a]/25 px-4 py-2 text-xs font-semibold text-[#a48e6a] hover:bg-[#c9a45a]/8 hover:text-[#f0e1b5]">Voltar ao controle</Link></div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end"><PushToggle />{!soundOn && <button onClick={() => void enableSound()} className="flex items-center gap-2 rounded-full border border-[#c9a45a]/40 bg-[#c9a45a]/10 px-4 py-2 text-xs font-semibold text-[#f0e1b5] hover:bg-[#c9a45a]/20"><Volume2 className="size-4" /> Ativar som</button>}<Link href="/controle" className="hidden rounded-full border sm:inline-flex border-[#c9a45a]/25 px-4 py-2 text-xs font-semibold text-[#a48e6a] hover:bg-[#c9a45a]/8 hover:text-[#f0e1b5]">Voltar ao controle</Link></div>
       </header>
       {state.tournament.lastEliminationName && (
         <div className="mx-auto mb-4 flex max-w-[1700px] items-center gap-3 rounded-2xl border border-[#c36a56]/25 bg-[#c36a56]/8 px-6 py-3"><Flag className="size-4 shrink-0 text-[#c36a56]" /><p className="text-sm text-[#f0e1b5]"><strong>{state.tournament.lastEliminationName}</strong> foi eliminado{state.tournament.lastEliminationMessage && <span className="text-[#c7ae7e]"> — "{state.tournament.lastEliminationMessage}"</span>}</p></div>
