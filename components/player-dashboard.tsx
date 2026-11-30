@@ -79,6 +79,12 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
   const pendingKinds = new Set(state.requests.filter((item) => item.status === 'pending').map((item) => item.kind));
   // Pergunta do add-on no 1º intervalo e, depois da resposta, o alerta de pagamento.
+  // Quantas fichas cada compra dá (stack inicial para entrada/reentrada; fichas do add-on).
+  const stackChips = state?.tournament?.startingStack ?? 0;
+  const addonChipsValue = state?.tournament?.addonChips ?? 0;
+  const fichasFor = (n: number) => stackChips ? ` · ${(stackChips * n).toLocaleString('pt-BR')} fichas` : '';
+  const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
+  const boughtChips = state?.player ? (state.player.entries + state.player.reentries) * stackChips + state.player.addons * addonChipsValue : 0;
   const askAddon = Boolean(state.tournament && state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }));
   // Quantas compras (entrada + reentradas) ainda cabem pelo tipo do torneio; null = sem limite.
   const buyinsLeft = state?.tournament && state.player ? remainingBuyins(state.tournament.type, state.tournament.maxBuyins, state.player.entries, state.player.reentries) : null;
@@ -141,24 +147,24 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                   <div className="mt-5">
                     <p className="mb-3 text-xs text-[#789087]">{state.tournament.entryOpen ? 'Você ainda não está no torneio. Solicite sua entrada para se inscrever.' : 'Você não está inscrito neste torneio.'}</p>
                     {state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
-                      <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                      {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-11 bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))})</Button>}
+                      <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
+                      {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>}
                     </div>}
                   </div>
                 )
               ) : (
                 <>
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`]].map(([label, value]) => (
-                      <div key={label} className={`rounded-xl border border-white/8 bg-black/10 p-3 ${label === 'Lançamentos' ? 'col-span-2 sm:col-span-1' : ''}`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`], ...(stackChips ? [['Fichas compradas', `${boughtChips.toLocaleString('pt-BR')} fichas`]] : [])].map(([label, value]) => (
+                      <div key={label} className={`rounded-xl border border-white/8 bg-black/10 p-3 ${label === 'Lançamentos' && !stackChips ? 'col-span-2' : ''}`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
                     ))}
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
                     {state.player.entries < 1 ? (
                       pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
                       : state.tournament.entryOpen && <>
-                        <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)})</Button>
-                        {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))})</Button>}
+                        <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
+                        {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>}
                       </>
                     ) : (
                       <>
@@ -167,12 +173,12 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                         {state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
                           ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Reentrada solicitada, aguardando aprovação.</span>
                           : <>
-                            <Button disabled={sending} onClick={() => sendRequest('reentry', 1)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)})</Button>
-                            {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)})</Button>}
+                            <Button disabled={sending} onClick={() => sendRequest('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)}{fichasFor(1)})</Button>
+                            {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{fichasFor(2)})</Button>}
                             {buyinsLeft !== null && <span className="flex items-center text-xs text-[#8da79e]">Restam {buyinsLeft} {buyinsLeft === 1 ? 'reentrada' : 'reentradas'} ({state.tournament.maxBuyins} no total com a entrada)</span>}
                           </>)}
                         {!askAddon && state.tournament.addonOpen && state.player.addons < 1 && (
-                          <Button disabled={sending || pendingKinds.has('addon')} onClick={() => sendRequest('addon')} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> {pendingKinds.has('addon') ? 'Add-on solicitado' : `Solicitar add-on (${money(state.tournament.addonValue)})`}</Button>
+                          <Button disabled={sending || pendingKinds.has('addon')} onClick={() => sendRequest('addon')} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> {pendingKinds.has('addon') ? 'Add-on solicitado' : `Solicitar add-on (${money(state.tournament.addonValue)}${addonFichas()})`}</Button>
                         )}
                         {state.tournament.eliminationOpen && state.player.status === 'active' && (
                           <Button disabled={sending} onClick={() => setEliminating(true)} variant="outline" className="h-10 border-[#d88383]/30 bg-[#d88383]/8 px-4 text-[#e5a0a0] hover:bg-[#d88383]/15"><Flag className="size-4" /> Reportar eliminação</Button>
