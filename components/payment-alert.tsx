@@ -8,13 +8,14 @@ const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'curren
 
 // Aviso de pagamento ao jogador: aparece depois da decisão do add-on no intervalo (confirmado ou
 // recusado) ou quando o 1º intervalo acabou e não há mais compras, enquanto houver saldo a pagar.
-export function shouldShowPaymentAlert({ balance, addons, addonDeclined = false, purchasesOver }: { balance: number; addons: number; addonDeclined?: boolean; purchasesOver: boolean }) {
-  return balance > 0 && (addons >= 1 || addonDeclined || purchasesOver);
+// Também aparece logo que o jogador é eliminado (mesmo antes do intervalo): ele vê o que gastou e a chave Pix na hora.
+export function shouldShowPaymentAlert({ balance, addons, addonDeclined = false, purchasesOver, eliminated = false }: { balance: number; addons: number; addonDeclined?: boolean; purchasesOver: boolean; eliminated?: boolean }) {
+  return balance > 0 && (addons >= 1 || addonDeclined || purchasesOver || eliminated);
 }
 
 export type ClaimStatus = { status: 'pending' | 'confirmed' | 'rejected'; amount: number; createdAt: number } | null;
 
-export function PaymentAlert({ balance, pixKey, claim, onClaimed }: { balance: number; pixKey: string; claim?: ClaimStatus; onClaimed?: () => void }) {
+export function PaymentAlert({ balance, pixKey, claim, onClaimed, spent }: { balance: number; pixKey: string; claim?: ClaimStatus; onClaimed?: () => void; spent?: { charged: number; paid: number } }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -63,6 +64,7 @@ export function PaymentAlert({ balance, pixKey, claim, onClaimed }: { balance: n
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#e3c578]">Pagamento pendente</p>
           <p className="mt-1 text-lg font-semibold text-[#f7edcf]">Você tem {money(balance)} a pagar</p>
+          {spent && <p className="mt-0.5 text-xs text-[#c7ae7e]">Total gasto no torneio: {money(spent.charged)}{spent.paid > 0 ? ` · já pago: ${money(spent.paid)}` : ''}</p>}
           {claim?.status === 'rejected' && <p className="mt-1 text-sm text-[#e5a0a0]">Seu último pagamento informado não foi confirmado. Confira com o financeiro e informe de novo.</p>}
           {pixKey ? (
             <>

@@ -110,7 +110,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
         {/* Avisos do intervalo aparecem em qualquer aba. */}
             {state.tournament && askAddon && <AddonPrompt addonValue={state.tournament.addonValue} busy={sending} onYes={() => sendRequest('addon', 1)} onNo={declineAddon} />}
-            {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen }) && <PaymentAlert balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
+            {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
         {tab === 'area' ? <MyArea embedded /> : <>
 
         {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
@@ -189,7 +189,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
                   {state.player.status === 'eliminated' && (
                     state.player.selfEliminated ? (
-                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}</div>
+                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}{state.tournament.rebuyOpen && state.player.addons < 1 && <span className="mt-2 block font-semibold text-[#e3c578]">Quer voltar? Peça uma reentrada acima — vale até o fim do 1º intervalo, quantas vezes quiser. Quando for aprovada, você volta para o jogo.</span>}</div>
                     ) : (
                       <div className="mt-4 rounded-xl border border-[#e3c578]/25 bg-[#e3c578]/8 p-4 text-sm text-[#e3c578]">Sua eliminação foi lançada por um administrador — como não foi você quem reportou, você fica inelegível para pontos neste torneio.</div>
                     )
