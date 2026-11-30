@@ -110,3 +110,19 @@ test('texto da notificação de nível e de intervalo', () => {
     assert.match(brk.body, /add-on/);
   } finally { Date.now = realNow; }
 });
+
+import { generateByRanges } from '@/lib/blinds';
+
+test('estrutura por faixas de aumento', () => {
+  const levels = generateByRanges({ startSmall: 500, ranges: [{ untilLevel: 10, increment: 500 }, { untilLevel: 20, increment: 5000 }], levelMinutes: 20, levelsPerBreak: 4, breakMinutes: 15, anteFromLevel: 4 });
+  const play = levels.filter((l) => l.kind === 'level');
+  assert.equal(play.length, 20);
+  assert.equal(play[0].smallBlind, 500);
+  assert.equal(play[9].smallBlind, 5000);   // nível 10: 500 + 9×500
+  assert.equal(play[10].smallBlind, 10000); // nível 11: +5.000
+  assert.equal(play[19].smallBlind, 55000); // nível 20
+  assert.equal(play[19].bigBlind, 110000);
+  assert.equal(play[2].ante, 0);
+  assert.equal(play[3].ante, play[3].bigBlind);
+  assert.equal(levels.filter((l) => l.kind === 'break').length, 4);
+});

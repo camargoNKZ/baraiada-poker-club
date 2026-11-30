@@ -1,12 +1,12 @@
 'use client';
 
-import { Bookmark, Clock3, Save, SlidersHorizontal, Trash2, Wand2 } from 'lucide-react';
+import { Bookmark, Clock3, ListOrdered, Plus, Save, SlidersHorizontal, Trash2, Wand2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import type { BlindLevel } from '@/lib/blinds';
+import { type BlindLevel, generateByRanges } from '@/lib/blinds';
 import { PRESETS, recommendedDepth, suggestStructure } from '@/lib/blind-suggest';
 
 type Template = { slot: number; name: string; levels: BlindLevel[]; updatedAt: number };
-type Mode = 'suggest' | 'models' | 'manual';
+type Mode = 'suggest' | 'ranges' | 'models' | 'manual';
 
 const fieldClass = 'mt-2 h-10 w-full rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white outline-none focus:border-[#d7b66a]/60';
 const labelClass = 'text-[10px] font-bold uppercase tracking-[0.13em] text-[#789087]';
@@ -26,6 +26,10 @@ export function StructureSource({ current, onApply, manual, confirmReplace = fal
   const [chips, setChips] = useState<number[]>([]);
   useEffect(() => { void fetch('/api/settings/chips', { cache: 'no-store' }).then((r) => r.json()).then((d: { chips?: number[] }) => { if (d.chips?.length) setChips(d.chips); }).catch(() => undefined); }, []);
   const [templates, setTemplates] = useState<Template[]>([]);
+  // Por faixas: "do nível 1 ao 10 a small sobe 500; do 11 ao 20 sobe 5.000".
+  const [rangeForm, setRangeForm] = useState({ startSmall: '500', levelMinutes: '20', levelsPerBreak: '4', breakMinutes: '15', anteFromLevel: '4' });
+  const [ranges, setRanges] = useState([{ untilLevel: '10', increment: '500' }, { untilLevel: '20', increment: '5000' }]);
+  const rangeLevels = useMemo(() => generateByRanges({ startSmall: Number(rangeForm.startSmall), levelMinutes: Number(rangeForm.levelMinutes), levelsPerBreak: Number(rangeForm.levelsPerBreak), breakMinutes: Number(rangeForm.breakMinutes), anteFromLevel: Number(rangeForm.anteFromLevel), ranges: ranges.map((r) => ({ untilLevel: Number(r.untilLevel), increment: Number(r.increment) })) }), [rangeForm, ranges]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -80,6 +84,7 @@ export function StructureSource({ current, onApply, manual, confirmReplace = fal
     <div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={chip(mode === 'suggest')} onClick={() => setMode('suggest')}><Clock3 className="size-3.5" /> Pela duração</button>
+        <button type="button" className={chip(mode === 'ranges')} onClick={() => setMode('ranges')}><ListOrdered className="size-3.5" /> Por faixas</button>
         <button type="button" className={chip(mode === 'models')} onClick={() => setMode('models')}><Bookmark className="size-3.5" /> Meus modelos{templates.length ? ` (${templates.length}/4)` : ''}</button>
         {manual && <button type="button" className={chip(mode === 'manual')} onClick={() => setMode('manual')}><SlidersHorizontal className="size-3.5" /> Manual</button>}
       </div>
@@ -103,6 +108,37 @@ export function StructureSource({ current, onApply, manual, confirmReplace = fal
           </div>
           <p className="mt-2 font-mono text-[11px] leading-relaxed text-[#8da79e]">{suggestion.levels.map((l) => l.kind === 'break' ? '☕' : `${l.smallBlind}/${l.bigBlind}`).join('  ·  ')}</p>
           <button type="button" onClick={() => apply(suggestion.levels, `${input.hours}h`)} className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg bg-[#d7b66a] px-4 text-sm font-bold text-[#14251e] hover:bg-[#e5c779]"><Wand2 className="size-4" /> Usar esta estrutura</button>
+        </div>
+      </div>}
+
+      {mode === 'ranges' && <div className="mt-4">
+        <p className="text-xs text-[#8da79e]">Defina quanto a small blind sobe a cada nível em cada faixa. A big blind é sempre o dobro da small.</p>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <label className={labelClass}>Small inicial<input type="number" min="1" step="any" className={fieldClass} value={rangeForm.startSmall} onChange={(e) => setRangeForm({ ...rangeForm, startSmall: e.target.value })} /></label>
+          <label className={labelClass}>Minutos por nível<input type="number" min="1" step="any" className={fieldClass} value={rangeForm.levelMinutes} onChange={(e) => setRangeForm({ ...rangeForm, levelMinutes: e.target.value })} /></label>
+          <label className={labelClass}>Intervalo a cada (níveis)<input type="number" min="0" step="any" className={fieldClass} value={rangeForm.levelsPerBreak} onChange={(e) => setRangeForm({ ...rangeForm, levelsPerBreak: e.target.value })} /></label>
+          <label className={labelClass}>Minutos de intervalo<input type="number" min="1" step="any" className={fieldClass} value={rangeForm.breakMinutes} onChange={(e) => setRangeForm({ ...rangeForm, breakMinutes: e.target.value })} /></label>
+          <label className={labelClass}>Ante a partir do nível<input type="number" min="0" step="any" className={fieldClass} value={rangeForm.anteFromLevel} onChange={(e) => setRangeForm({ ...rangeForm, anteFromLevel: e.target.value })} /></label>
+        </div>
+        <p className="mt-1 text-[11px] text-[#60786f]">Intervalo a cada 0 = sem intervalos. Ante a partir do nível 0 = sem ante (o ante, quando há, é igual à big blind).</p>
+        <div className="mt-4 space-y-2">
+          {ranges.map((r, i) => {
+            const from = i === 0 ? 1 : (Number(ranges[i - 1].untilLevel) || 0) + 1;
+            return <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-black/10 p-3 text-sm text-[#c7d2cd]">
+              <span>Do nível <strong className="text-white">{from}</strong> até o nível</span>
+              <input aria-label={`Faixa ${i + 1}: até o nível`} type="number" min={from} className="h-10 w-20 rounded-lg border border-white/10 bg-[#081f18] px-2 text-right font-mono text-white" value={r.untilLevel} onChange={(e) => setRanges(ranges.map((x, j) => j === i ? { ...x, untilLevel: e.target.value } : x))} />
+              <span>a small sobe</span>
+              <input aria-label={`Faixa ${i + 1}: aumento da small`} type="number" min="0" className="h-10 w-28 rounded-lg border border-white/10 bg-[#081f18] px-2 text-right font-mono text-white" value={r.increment} onChange={(e) => setRanges(ranges.map((x, j) => j === i ? { ...x, increment: e.target.value } : x))} />
+              <span>por nível</span>
+              {ranges.length > 1 && <button type="button" aria-label={`Remover faixa ${i + 1}`} onClick={() => setRanges(ranges.filter((_, j) => j !== i))} className="ml-auto grid size-8 place-items-center rounded-lg text-[#d88383] hover:bg-[#d88383]/10"><X className="size-4" /></button>}
+            </div>;
+          })}
+          <button type="button" onClick={() => setRanges([...ranges, { untilLevel: String((Number(ranges.at(-1)?.untilLevel) || 0) + 10), increment: ranges.at(-1)?.increment ?? '0' }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-semibold text-[#c7d2cd] hover:bg-white/5"><Plus className="size-3.5" /> Adicionar faixa</button>
+        </div>
+        <div className="mt-3 rounded-xl border border-[#d7b66a]/25 bg-[#d7b66a]/[.06] p-4">
+          <p className="text-sm font-semibold text-white">{describe(rangeLevels)}</p>
+          <p className="mt-2 font-mono text-[11px] leading-relaxed text-[#8da79e]">{rangeLevels.map((l) => l.kind === 'break' ? '☕' : `${l.smallBlind.toLocaleString('pt-BR')}/${l.bigBlind.toLocaleString('pt-BR')}`).join('  ·  ')}</p>
+          <button type="button" onClick={() => apply(rangeLevels, 'por faixas')} className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg bg-[#d7b66a] px-4 text-sm font-bold text-[#14251e] hover:bg-[#e5c779]"><Wand2 className="size-4" /> Usar esta estrutura</button>
         </div>
       </div>}
 
