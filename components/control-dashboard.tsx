@@ -1,7 +1,7 @@
 'use client';
 
 import { Share2, ArrowDown, ArrowUp, Banknote, CircleDollarSign, Download, FileClock, Flag, LoaderCircle, PencilLine, ReceiptText, Save, Skull, Sparkles, Trophy, UserPlus, Users, X } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
 import { ChipsPanel } from '@/components/chips-panel';
@@ -11,7 +11,7 @@ import { NextTournamentSetup } from '@/components/next-tournament-setup';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
 import { useTournamentState } from '@/hooks/use-tournament-state';
 import type { Permissions } from '@/lib/admin-auth';
-import { BlindStructureEditor } from '@/components/blind-structure-editor';
+import { BlindStructureEditor, type SaveHandle } from '@/components/blind-structure-editor';
 import { NewTournamentForm } from '@/components/new-tournament-form';
 import { TournamentClock, useNow } from '@/components/tournament-clock';
 import { clockAt, levelsOf } from '@/lib/blinds';
@@ -76,10 +76,28 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   const activePlayers = state?.players.filter((item) => item.status === 'active').length ?? 0;
   const registeredPlayers = state?.players.filter((item) => item.status === 'registered').length ?? 0;
 
+  // Um único "Salvar alterações" na aba Configuração: torneio, estrutura de blinds e fichas.
+  const blindsSave = useRef<SaveHandle | null>(null);
+  const chipsSave = useRef<SaveHandle | null>(null);
+  const [saveNote, setSaveNote] = useState('');
+  async function saveAll() {
+    setSaveNote('');
+    if (!percentOk || !rakeOk) { setSaveNote('Ajuste a premiação (100%) e o rake antes de salvar.'); return; }
+    const parts: string[] = [];
+    if (!(await saveSettingsCore())) return;
+    parts.push('torneio');
+    if (blindsSave.current?.dirty) { if (!(await blindsSave.current.save())) return; parts.push('estrutura de blinds'); }
+    if (chipsSave.current?.dirty) { if (!(await chipsSave.current.save())) return; parts.push('fichas'); }
+    setSaveNote(`Salvo: ${parts.join(', ')}.`);
+  }
+
   async function saveSettings(event: FormEvent) {
     event.preventDefault();
-    if (!percentOk || !rakeOk) return;
-    await mutate({ action: 'updateTournament', ...form, entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100), payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers, rakeEnabled: rake.enabled, rakePercent: rake.enabled ? Number(rake.percent) : 0 });
+    await saveAll();
+  }
+
+  async function saveSettingsCore() {
+    return mutate({ action: 'updateTournament', ...form, entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100), payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers, rakeEnabled: rake.enabled, rakePercent: rake.enabled ? Number(rake.percent) : 0 });
   }
 
   async function addPlayer(event: FormEvent) {
@@ -207,11 +225,11 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       </section>
       </> : <>
       {state.tournament.timerStartedAt || state.players.length ? <p className="mb-4 rounded-xl border border-[#e3c578]/25 bg-[#e3c578]/8 px-4 py-3 text-xs text-[#e3c578]">O torneio já começou: mudanças aqui valem a partir de agora (valores novos só para os próximos lançamentos).</p> : null}
-      {can.admin && <ChipsPanel key={`${state.tournament.id}-${state.tournament.startingStack}-${state.tournament.addonChips}`} entryValue={state.tournament.entryValue} addonValue={state.tournament.addonValue} startingStack={state.tournament.startingStack ?? null} addonChips={state.tournament.addonChips ?? null} saving={saving} onSave={(values) => mutate({ action: 'saveChips', ...values })} />}
-      {can.admin && <div id="blinds" className="scroll-mt-[136px]"><BlindStructureEditor startingStack={state.tournament.startingStack ?? null} key={JSON.stringify(levelsOf(state.tournament))} levels={levelsOf(state.tournament)} currentIndex={clockAt(state.tournament, now + serverOffset).index} saving={saving} onSave={(levels) => mutate({ action: 'saveBlindStructure', levels })} /></div>}
+      {can.admin && <ChipsPanel hideSave saveRef={chipsSave} key={`${state.tournament.id}-${state.tournament.startingStack}-${state.tournament.addonChips}`} entryValue={state.tournament.entryValue} addonValue={state.tournament.addonValue} startingStack={state.tournament.startingStack ?? null} addonChips={state.tournament.addonChips ?? null} saving={saving} onSave={(values) => mutate({ action: 'saveChips', ...values })} />}
+      {can.admin && <div id="blinds" className="scroll-mt-[136px]"><BlindStructureEditor hideSave saveRef={blindsSave} startingStack={state.tournament.startingStack ?? null} key={JSON.stringify(levelsOf(state.tournament))} levels={levelsOf(state.tournament)} currentIndex={clockAt(state.tournament, now + serverOffset).index} saving={saving} onSave={(levels) => mutate({ action: 'saveBlindStructure', levels })} /></div>}
       <section className={`grid gap-4 ${can.admin ? 'xl:grid-cols-[1.25fr_.75fr]' : ''}`}>
         {can.admin && <form id="configuracao" onSubmit={saveSettings} className="panel scroll-mt-[136px] rounded-[22px] border border-white/8 p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-white">Configuração do torneio</h2><p className="mt-1 text-xs text-[#718a81]">Valores padrão usados nos novos lançamentos</p></div><Button type="submit" disabled={saving || !percentOk || !rakeOk} className="h-9 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> Salvar</Button></div>
+          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-white">Configuração do torneio</h2><p className="mt-1 text-xs text-[#718a81]">Valores padrão usados nos novos lançamentos</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className={`sm:col-span-2 ${labelClass}`}>Nome do torneio<input className={fieldClass} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
             <label className={labelClass}>Tipo<select className={fieldClass} value={form.type || ''} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TOURNAMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>{form.type === 'Reentrada limitada' && <label className={labelClass}>Limite de entradas + reentradas<input type="number" min="2" max="20" className={fieldClass} value={form.maxBuyins || ''} onChange={(e) => setForm({ ...form, maxBuyins: e.target.value })} /></label>}<p className="text-[11px] text-[#8da79e] sm:col-span-full">{typeDescription(form.type || '', Number(form.maxBuyins) || null)}. A entrada ou reentrada dupla conta como 2.</p>
@@ -243,6 +261,10 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
 
         <article className="felt-card rounded-[22px] border border-white/9 p-5 sm:p-6"><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Premiação projetada</p><h2 className="mt-2 text-xl font-semibold text-white">{money(pool)} em prêmios</h2><p className="mt-1 text-xs text-[#83a397]">{rakeValue ? `${money(grossPool)} arrecadado − ${money(rakeValue)} de rake (${rakeSettings.rakePercent}%).` : 'Calculada pelos valores efetivamente lançados, sem rake.'}</p><div className="mt-5 space-y-2">{awards.map((value, index) => <div key={index} className="flex items-center gap-3 rounded-xl border border-white/7 bg-black/10 px-4 py-3"><span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${index < 3 ? 'bg-[#d7b66a] text-[#14251e]' : 'bg-white/7 text-[#9ab0a8]'}`}>{index + 1}º</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/20"><div className="h-full rounded-full bg-[#d7b66a]/75" style={{ width: `${pool ? (value / pool) * 100 : 0}%` }} /></div><strong className="w-24 text-right font-mono text-sm text-white">{money(value)}</strong></div>)}</div></article>
       </section>
+      {can.admin && <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#d7b66a]/25 bg-[#120e0b]/95 px-4 py-3 shadow-[0_12px_30px_rgb(0_0_0/40%)] backdrop-blur">
+        {saveNote && <p className="mr-auto text-xs text-[#d7b66a]">{saveNote}</p>}
+        <Button type="button" disabled={saving} onClick={() => void saveAll()} className="h-11 bg-[#d7b66a] px-6 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> Salvar alterações</Button>
+      </div>}
       </>}
       {adding && <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#020b08]/78 p-5 backdrop-blur-sm" onMouseDown={(event) => { if (event.currentTarget === event.target) setAdding(false); }}><section role="dialog" aria-modal="true" aria-label="Adicionar jogador" className="panel w-full max-w-3xl rounded-[22px] border border-[#d7b66a]/25 bg-[#120e0b]">
         <div className="border-b border-white/8 p-5 sm:p-6"><div className="mb-4"><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Cadastro de player</p><h2 className="mt-2 text-lg font-semibold text-white">Dados pessoais e operacionais</h2><p className="mt-1 text-xs text-[#718a81]">Este cadastro não lança valores. As cobranças serão feitas depois, na ficha do player.</p></div>

@@ -16,7 +16,9 @@ const toRows = (levels: BlindLevel[]): Row[] => levels.map(({ id: _id, ...rest }
 
 // Editor da estrutura de blinds (somente administradores).
 // O componente pai usa a estrutura salva como `key`, então a tabela recarrega quando ela muda no servidor.
-export function BlindStructureEditor({ levels, currentIndex, saving, onSave, startingStack }: { levels: BlindLevel[]; currentIndex: number; saving: boolean; onSave: (levels: Omit<BlindLevel, 'id'>[]) => Promise<boolean>; startingStack?: number | null }) {
+// saveRef + hideSave: a aba Configuração usa um único botão "Salvar alterações" para tudo.
+export type SaveHandle = { save: () => Promise<boolean>; dirty: boolean };
+export function BlindStructureEditor({ levels, currentIndex, saving, onSave, startingStack, saveRef, hideSave = false }: { levels: BlindLevel[]; currentIndex: number; saving: boolean; onSave: (levels: Omit<BlindLevel, 'id'>[]) => Promise<boolean>; startingStack?: number | null; saveRef?: { current: SaveHandle | null }; hideSave?: boolean }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(levels));
   const [dirty, setDirty] = useState(false);
   const [options, setOptions] = useState<GeneratorOptions>(defaultGeneratorOptions);
@@ -46,8 +48,11 @@ export function BlindStructureEditor({ levels, currentIndex, saving, onSave, sta
     setRows(toRows(generateStructure(options))); setDirty(true);
   }
   async function save() {
-    if (await onSave(rows.map(({ key: _key, ...rest }) => rest))) setDirty(false);
+    const ok = await onSave(rows.map(({ key: _key, ...rest }) => rest));
+    if (ok) setDirty(false);
+    return ok;
   }
+  if (saveRef) saveRef.current = { save, dirty };
 
   const totalMinutes = rows.reduce((sum, row) => sum + (Number(row.durationMinutes) || 0), 0);
   const levelNumbers = rows.reduce<number[]>((acc, row) => [...acc, (acc.at(-1) ?? 0) + (row.kind === 'level' ? 1 : 0)], []);
@@ -57,7 +62,7 @@ export function BlindStructureEditor({ levels, currentIndex, saving, onSave, sta
     <section className="panel mb-4 rounded-[22px] border border-white/8">
       <div className="flex flex-col gap-3 border-b border-white/8 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div><div className="flex items-center gap-2"><Layers className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Estrutura de blinds</h2></div><p className="mt-1 text-xs text-[#718a81]">{rows.filter((r) => r.kind === 'level').length} níveis · {rows.filter((r) => r.kind === 'break').length} intervalos · {Math.floor(totalMinutes / 60)}h{String(totalMinutes % 60).padStart(2, '0')} no total. Os blinds sobem sozinhos ao fim de cada nível.</p></div>
-        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setShowGenerator((v) => !v)} className="h-9 border-white/10 bg-white/[.03] px-3 text-white hover:bg-white/8"><Wand2 className="size-4" /> {showGenerator ? 'Fechar' : 'Montar estrutura'}</Button><Button type="button" disabled={saving || !dirty} onClick={save} className="h-9 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> {dirty ? 'Salvar estrutura' : 'Salva'}</Button></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setShowGenerator((v) => !v)} className="h-9 border-white/10 bg-white/[.03] px-3 text-white hover:bg-white/8"><Wand2 className="size-4" /> {showGenerator ? 'Fechar' : 'Montar estrutura'}</Button>{!hideSave && <Button type="button" disabled={saving || !dirty} onClick={save} className="h-9 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> {dirty ? 'Salvar estrutura' : 'Salva'}</Button>}</div>
       </div>
 
       {showGenerator && (

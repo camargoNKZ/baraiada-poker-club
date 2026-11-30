@@ -21,9 +21,10 @@ function ChipList({ title, amount, chips }: { title: string; amount: number; chi
 }
 
 // Configuração → Fichas: fichas disponíveis no clube, stack inicial (com a montagem) e calculadora de add-on.
-export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, saving, onSave }: {
+export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, saving, onSave, saveRef, hideSave = false }: {
   entryValue: number; addonValue: number; startingStack: number | null; addonChips: number | null; saving: boolean;
   onSave: (values: { startingStack: number; addonChips: number }) => Promise<boolean>;
+  saveRef?: { current: { save: () => Promise<boolean>; dirty: boolean } | null }; hideSave?: boolean;
 }) {
   const [chips, setChips] = useState<number[]>(DEFAULT_CHIPS);
   const [newChip, setNewChip] = useState('');
@@ -52,9 +53,13 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
     if (response.ok && data.chips) { setChips(data.chips); setChipsDirty(false); setMessage('Fichas do clube salvas.'); } else setMessage(data.error || 'Não foi possível salvar as fichas.');
   }
   async function saveTournament() {
-    if (!stackValue) { setMessage('Informe o stack inicial.'); return; }
-    if (await onSave({ startingStack: stackValue, addonChips: addonAmount })) setMessage('Stack e add-on salvos no torneio.');
+    if (!stackValue) { setMessage('Informe o stack inicial.'); return false; }
+    const ok = await onSave({ startingStack: stackValue, addonChips: addonAmount });
+    if (ok) setMessage('Stack e add-on salvos no torneio.');
+    return ok;
   }
+  const chipsDirtyTournament = stackValue !== (startingStack ?? 0) || addonAmount !== (addonChips ?? 0);
+  if (saveRef) saveRef.current = { save: saveTournament, dirty: chipsDirtyTournament };
   function addChip() {
     const value = Math.round(Number(newChip));
     if (!(value > 0)) return;
@@ -65,7 +70,7 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
     <section className="panel mb-4 rounded-[22px] border border-white/8 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><div className="flex items-center gap-2"><Coins className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Fichas</h2></div><p className="mt-1 text-xs text-[#718a81]">Fichas do clube, stack inicial e add-on. A sugestão de blinds também usa essas fichas.</p></div>
-        <button type="button" disabled={saving} onClick={() => void saveTournament()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#d7b66a] px-4 text-sm font-bold text-[#14251e] hover:bg-[#e5c779] disabled:opacity-50"><Save className="size-4" /> Salvar stack e add-on</button>
+        {!hideSave && <button type="button" disabled={saving} onClick={() => void saveTournament()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#d7b66a] px-4 text-sm font-bold text-[#14251e] hover:bg-[#e5c779] disabled:opacity-50"><Save className="size-4" /> Salvar stack e add-on</button>}
       </div>
 
       <div className="mt-5">
