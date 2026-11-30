@@ -189,7 +189,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
                   {state.player.status === 'eliminated' && (
                     state.player.selfEliminated ? (
-                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}</div>
+                      <div className="mt-4 rounded-xl border border-white/8 bg-black/10 p-4 text-sm text-[#a48e6a]">Você reportou sua eliminação.{state.player.farewellMessage && <span className="mt-1 block italic text-[#dce5e1]">"{state.player.farewellMessage}"</span>}{state.tournament.rebuyOpen && state.player.addons < 1 && <span className="mt-2 block font-semibold text-[#e3c578]">Quer voltar? Peça uma reentrada acima — vale até o fim do 1º intervalo, quantas vezes quiser. Quando for aprovada, você volta para o jogo.</span>}</div>
                     ) : (
                       <div className="mt-4 rounded-xl border border-[#e3c578]/25 bg-[#e3c578]/8 p-4 text-sm text-[#e3c578]">Sua eliminação foi lançada por um administrador — como não foi você quem reportou, você fica inelegível para pontos neste torneio.</div>
                     )
