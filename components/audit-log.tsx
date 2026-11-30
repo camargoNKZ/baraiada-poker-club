@@ -41,7 +41,7 @@ export function AuditLogView({ entries, tournaments, selected }: { entries: Audi
 
       <section className="panel rounded-[22px] border border-white/8">
         <div className="flex flex-col gap-3 border-b border-white/8 p-5 sm:p-6 lg:flex-row lg:items-center">
-          <select aria-label="Torneio" value={selected} onChange={(event) => router.push(`/controle/historico?torneio=${event.target.value}`)} className="h-10 rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white lg:w-72">
+          <select aria-label="Torneio" value={selected} onChange={(event) => router.push(`/controle/admins?aba=historico&torneio=${event.target.value}`)} className="h-10 rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white lg:w-72">
             {tournaments.map((t) => <option key={t.id} value={String(t.id)}>{t.name} #{t.id}{t.status === 'active' ? ' (em andamento)' : ''}</option>)}
             <option value="todos">Todos os torneios</option>
           </select>

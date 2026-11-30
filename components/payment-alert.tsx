@@ -107,7 +107,7 @@ export function shouldAskAddon(input: { addonOpen: boolean; status: string; entr
   return input.addonOpen && input.status === 'active' && input.entries >= 1 && input.addons < 1 && !input.addonDeclined && !input.addonPending;
 }
 
-export function AddonPrompt({ addonValue, busy, onYes, onNo }: { addonValue: number; busy: boolean; onYes: () => void; onNo: () => void }) {
+export function AddonPrompt({ addonValue, addonChips, busy, onYes, onNo }: { addonValue: number; addonChips?: number | null; busy: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div role="alert" className="mb-4 rounded-[18px] border border-[#65d19e]/45 bg-[linear-gradient(135deg,rgb(101_209_158/16%),rgb(101_209_158/5%))] p-4 shadow-[0_12px_30px_rgb(0_0_0/25%)] sm:p-5">
       <div className="flex items-start gap-3">
@@ -115,6 +115,7 @@ export function AddonPrompt({ addonValue, busy, onYes, onNo }: { addonValue: num
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#8fdcb5]">Intervalo · add-on liberado</p>
           <p className="mt-1 text-lg font-semibold text-[#f7edcf]">Você vai fazer o add-on ({money(addonValue)})?</p>
+          {addonChips ? <p className="mt-1 text-base font-semibold text-[#8fdcb5]">+{addonChips.toLocaleString('pt-BR')} fichas</p> : null}
           <p className="mt-1 text-sm text-[#c7ae7e]">Só dá para comprar durante este intervalo. Depois da sua resposta mostramos o valor a pagar.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={onYes} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#65d19e] px-4 text-sm font-bold text-[#062b16] hover:bg-[#7fe0b0] disabled:opacity-50"><Check className="size-4" /> Sim, quero o add-on</button>

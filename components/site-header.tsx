@@ -1,9 +1,10 @@
 'use client';
 
-import { CircleDollarSign, Eye, Wallet, History, ExternalLink, Inbox, LogOut, Menu, Settings2, BarChart3, Trophy, Tv, UserCog, X } from 'lucide-react';
+import { CircleDollarSign, Eye, Wallet, ExternalLink, LogOut, Menu, Settings2, Trophy, Tv, UserCog, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PushToggle } from '@/components/push-toggle';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import type { Permissions, ViewAs } from '@/lib/admin-auth';
 
@@ -11,19 +12,16 @@ type NavItem = { href: string; label: string; icon: typeof Settings2; external?:
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/controle', label: 'Controle', icon: Settings2 },
-  { href: '/controle/solicitacoes', label: 'Solicitações', icon: Inbox, requires: 'finance' as const },
   { href: '/controle/fechamento', label: 'Fechamento', icon: Wallet, requires: 'finance' as const },
   { href: '/controle/admins', label: 'Equipe', icon: UserCog, requires: 'admin' as const },
-  { href: '/controle/historico', label: 'Histórico', icon: History, requires: 'admin' as const },
   { href: '/controle/meu-jogo', label: 'Meu Jogo', icon: CircleDollarSign },
-  { href: '/controle/minha-area', label: 'Minha área', icon: BarChart3 },
   { href: '/ranking', label: 'Ranking', icon: Trophy, external: true },
   { href: '/painel', label: 'Painel', icon: Tv, external: true },
 ];
 
 const VIEW_LABEL: Record<ViewAs, string> = { admin: 'Administrador', dealer: 'Dealer', financeiro: 'Financeiro' };
 // Telas que existem para todos os cargos: dá para navegar entre elas mantendo o "Ver como".
-const PREVIEW_PAGES = ['/controle', '/controle/solicitacoes', '/controle/fechamento', '/controle/meu-jogo', '/controle/minha-area'];
+const PREVIEW_PAGES = ['/controle', '/controle/fechamento', '/controle/meu-jogo'];
 
 export function SiteHeader({ adminEmail, permissions, viewAs = 'admin', canPreview = false }: { adminEmail?: string; permissions?: Permissions; viewAs?: ViewAs; canPreview?: boolean } = {}) {
   const navItems = NAV_ITEMS.filter((item) => !item.requires || permissions?.[item.requires]);
@@ -69,6 +67,7 @@ export function SiteHeader({ adminEmail, permissions, viewAs = 'admin', canPrevi
 
         <div className="hidden items-center gap-3 xl:flex">
           {canPreview ? viewSelect : adminEmail && <span className="max-w-[160px] truncate text-xs text-[#a48e6a]">{adminEmail}</span>}
+          <PushToggle context="app" label="Avisos" />
           <button onClick={logout} className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><LogOut className="size-3.5" /> Sair</button>
         </div>
 
@@ -83,6 +82,7 @@ export function SiteHeader({ adminEmail, permissions, viewAs = 'admin', canPrevi
             ))}
           </nav>
           {canPreview && <div className="mt-3 px-4">{viewSelect}</div>}
+          <div className="mt-3 px-4"><PushToggle context="app" label="Ativar avisos neste celular" /></div>
           {adminEmail && <p className="mt-3 truncate px-4 text-xs text-[#a48e6a]">{adminEmail}</p>}
           <button onClick={logout} className="mt-2 flex w-full items-center gap-3 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-[#a48e6a] hover:text-[#f0e1b5]"><LogOut className="size-4" /> Sair</button>
         </div>

@@ -15,7 +15,7 @@ const STATUS: Record<Claim['status'], { label: string; className: string }> = {
 };
 
 // Financeiro: pagamentos informados pelos jogadores ("Já paguei"), com o comprovante quando enviado.
-export function PaymentClaimsPanel() {
+export function PaymentClaimsPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const [claims, setClaims] = useState<Claim[] | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -45,7 +45,7 @@ export function PaymentClaimsPanel() {
   const done = (claims ?? []).filter((c) => c.status !== 'pending').slice(0, 20);
 
   return (
-    <div className="baraiada-control mx-auto max-w-[1500px] px-5 pb-10 lg:px-8">
+    <div className={embedded ? 'mb-4' : 'baraiada-control mx-auto max-w-[1500px] px-5 pb-10 lg:px-8'}>
       <section className="panel rounded-[22px] border border-[#d7b66a]/15">
         <div className="flex items-center gap-2 border-b border-white/8 p-5 sm:p-6"><Wallet className="size-4 text-[#d7b66a]" /><div><h2 className="text-lg font-semibold text-white">Pagamentos informados</h2><p className="mt-1 text-xs text-[#718a81]">Jogadores que tocaram em “Já fiz o pagamento”. Confira o comprovante (quando enviado) e confirme: o pagamento entra na conta do jogador.</p></div></div>
         {error && <p className="mx-5 mt-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0] sm:mx-6">{error}</p>}
