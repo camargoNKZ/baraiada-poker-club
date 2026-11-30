@@ -110,7 +110,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
         {/* Avisos do intervalo aparecem em qualquer aba. */}
             {state.tournament && askAddon && <AddonPrompt addonValue={state.tournament.addonValue} busy={sending} onYes={() => sendRequest('addon', 1)} onNo={declineAddon} />}
-            {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen }) && <PaymentAlert balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
+            {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
         {tab === 'area' ? <MyArea embedded /> : <>
 
         {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
