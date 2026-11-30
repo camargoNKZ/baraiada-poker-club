@@ -206,3 +206,34 @@ export function clockFromRow(row: Record<string, unknown>, now = Date.now()) {
     smallBlind: Number(row.small_blind ?? 0), bigBlind: Number(row.big_blind ?? 0), ante: Number(row.ante ?? 0), levelMinutes: Number(row.level_minutes ?? 20),
   }, now);
 }
+
+// --- Estrutura por faixas de aumento ---------------------------------------
+// Ex.: small blind inicial 500; até o nível 10 sobe 500 por nível; até o nível 20 sobe 5.000 por nível.
+// O big blind é sempre o dobro do small. O ante (igual ao big blind) entra a partir do nível informado (0 = sem ante).
+export type RangeStep = { untilLevel: number; increment: number };
+export type RangeOptions = { startSmall: number; ranges: RangeStep[]; levelMinutes: number; levelsPerBreak: number; breakMinutes: number; anteFromLevel: number };
+
+export function generateByRanges(options: RangeOptions): BlindLevel[] {
+  const ranges = options.ranges
+    .map((r) => ({ untilLevel: Math.floor(Number(r.untilLevel) || 0), increment: Math.max(0, Math.round(Number(r.increment) || 0)) }))
+    .filter((r) => r.untilLevel >= 1)
+    .sort((a, b) => a.untilLevel - b.untilLevel);
+  const total = Math.min(200, ranges.at(-1)?.untilLevel ?? 1);
+  const levelMinutes = Math.max(1, Math.floor(options.levelMinutes) || 20);
+  const levelsPerBreak = Math.max(0, Math.floor(options.levelsPerBreak) || 0);
+  const breakMinutes = Math.max(1, Math.floor(options.breakMinutes) || 10);
+  const anteFrom = Math.max(0, Math.floor(options.anteFromLevel) || 0);
+  let small = Math.max(1, Math.round(options.startSmall) || 1);
+  const result: BlindLevel[] = [];
+  let breakCount = 0;
+  for (let n = 1; n <= total; n += 1) {
+    if (n > 1) small += (ranges.find((r) => n <= r.untilLevel) ?? ranges.at(-1)!).increment;
+    const big = small * 2;
+    result.push({ id: `nivel-${n}`, kind: 'level', smallBlind: small, bigBlind: big, ante: anteFrom && n >= anteFrom ? big : 0, durationMinutes: levelMinutes });
+    if (levelsPerBreak > 0 && n % levelsPerBreak === 0 && n < total) {
+      breakCount += 1;
+      result.push({ id: `intervalo-${breakCount}`, kind: 'break', smallBlind: 0, bigBlind: 0, ante: 0, durationMinutes: breakMinutes });
+    }
+  }
+  return result;
+}
