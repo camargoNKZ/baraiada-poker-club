@@ -29,6 +29,7 @@ async function save(subscription: PushSubscription) {
 export function PushToggle() {
   const [status, setStatus] = useState<Status>('off');
   const [help, setHelp] = useState(false);
+  const [note, setNote] = useState('');
 
   const current = useCallback(async () => {
     const registration = await navigator.serviceWorker.ready;
@@ -62,6 +63,18 @@ export function PushToggle() {
     } catch { setStatus('off'); }
   }
 
+  async function test() {
+    setNote('Enviando…');
+    try {
+      const subscription = await current();
+      if (!subscription) { setNote('Avisos desligados neste aparelho. Ligue de novo.'); setStatus('off'); return; }
+      await save(subscription);
+      const response = await fetch('/api/push/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+      const data = await response.json() as { error?: string };
+      setNote(response.ok ? 'Enviado! Bloqueie a tela ou saia do app: o aviso deve chegar em alguns segundos.' : data.error || 'Não foi possível enviar.');
+    } catch { setNote('Erro de conexão.'); }
+  }
+
   async function disable() {
     setStatus('busy');
     try {
@@ -82,6 +95,12 @@ export function PushToggle() {
     </span>
   );
   if (status === 'denied') return <span title="As notificações foram bloqueadas nas configurações do navegador" className={`${base} border-white/10 text-[#8b7352]`}><BellOff className="size-4" /> Avisos bloqueados</span>;
-  if (status === 'on') return <button type="button" onClick={() => void disable()} title="Toque para desligar" className={`${base} border-[#65d19e]/40 bg-[#65d19e]/10 text-[#8fdcb5]`}><BellRing className="size-4" /> Avisos ligados</button>;
+  if (status === 'on') return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => void disable()} title="Toque para desligar" className={`${base} border-[#65d19e]/40 bg-[#65d19e]/10 text-[#8fdcb5]`}><BellRing className="size-4" /> Avisos ligados</button>
+      <button type="button" onClick={() => void test()} className={`${base} border-white/10 text-[#a48e6a] hover:text-[#f0e1b5]`}>Testar aviso</button>
+      {note && <span className="w-full text-[11px] text-[#d7b66a]">{note}</span>}
+    </span>
+  );
   return <button type="button" disabled={status === 'busy'} onClick={() => void enable()} className={`${base} border-[#c9a45a]/40 bg-[#c9a45a]/10 text-[#f0e1b5] hover:bg-[#c9a45a]/20 disabled:opacity-60`}><Bell className="size-4" /> Avisar no celular</button>;
 }
