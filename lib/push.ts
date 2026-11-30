@@ -51,10 +51,24 @@ export function levelMessage(row: Record<string, unknown>) {
 }
 
 // Chamado a cada poucos segundos pelo agendador: se o nível mudou desde o último aviso, notifica.
+const levelsCount = (row: Record<string, unknown>) => Array.isArray(row.blind_levels) ? row.blind_levels.length : 1;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// O agendador chama a cada 10 s. Se a troca de nível cai antes da próxima chamada, espera até o segundo exato
+// e avisa na hora (sem os até 10 s de atraso). Se duas chamadas esperarem a mesma troca, só uma envia.
+const EARLY_WINDOW_S = 11;
+
 export async function notifyLevelChange(db: Db) {
-  const t = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
+  let t = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
   if (t.error) throw t.error;
   if (!t.data) return { sent: 0, reason: 'sem torneio ativo' };
+  const before = clockFromRow(t.data as Record<string, unknown>);
+  if (before.running && before.remaining <= EARLY_WINDOW_S && before.index < levelsCount(t.data as Record<string, unknown>) - 1 && t.data.push_notified_index === before.index) {
+    const target = Date.now() + before.remaining * 1000;
+    await sleep(Math.max(0, target - Date.now()) + 400);
+    t = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
+    if (t.error) throw t.error;
+    if (!t.data) return { sent: 0, reason: 'sem torneio ativo' };
+  }
   const row = t.data as Record<string, unknown>;
   const clock = clockFromRow(row);
   const notified = row.push_notified_index as number | null;
@@ -74,15 +88,30 @@ export async function notifyLevelChange(db: Db) {
   const subs = await db.from('push_subscriptions').select('endpoint, p256dh, auth').gt('painel_seen_at', Date.now() - RECENT_MS);
   if (subs.error) throw subs.error;
   const payload = JSON.stringify({ title: message.title, body: message.body, tag: 'baraiada-nivel', url: '/painel' });
-  let sent = 0;
-  await Promise.all((subs.data ?? []).map(async (s) => {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 120, urgency: 'high' });
-      sent += 1;
-    } catch (error) {
-      const status = (error as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
-    }
-  }));
-  return { sent, reason: message.title };
+  const results = await Promise.all((subs.data ?? []).map((s) => sendTo(db, s, payload)));
+  return { sent: results.filter(Boolean).length, reason: message.title };
+}
+
+// Envia para um aparelho e registra o resultado (para diagnóstico). Inscrição expirada é apagada.
+export async function sendTo(db: Db, s: { endpoint: string; p256dh: string; auth: string }, payload: string) {
+  try {
+    const response = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 300, urgency: 'high' });
+    await db.from('push_subscriptions').update({ last_sent_at: Date.now(), last_status: response.statusCode, last_error: '' }).eq('endpoint', s.endpoint);
+    return true;
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode ?? 0;
+    const body = String((error as { body?: string }).body ?? (error as Error).message ?? '').slice(0, 300);
+    if (status === 404 || status === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+    else await db.from('push_subscriptions').update({ last_sent_at: Date.now(), last_status: status, last_error: body }).eq('endpoint', s.endpoint);
+    return false;
+  }
+}
+
+// Notificação de teste para um aparelho (botão "Testar aviso" no painel).
+export async function sendTest(db: Db, endpoint: string) {
+  const sub = await db.from('push_subscriptions').select('endpoint, p256dh, auth').eq('endpoint', endpoint).maybeSingle();
+  if (sub.error) throw sub.error;
+  if (!sub.data) return false;
+  await configure(db);
+  return sendTo(db, sub.data, JSON.stringify({ title: '♠️ Teste do Baraiada', body: 'Se você está vendo isto, os avisos de nível estão funcionando.', tag: 'baraiada-teste', url: '/painel' }));
 }

@@ -2,6 +2,8 @@ import { cronSecret, notifyLevelChange } from '@/lib/push';
 import { getSupabase } from '@/lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
+// Pode esperar até ~11 s pela troca de nível para avisar no segundo exato.
+export const maxDuration = 30;
 
 // Chamado pelo agendador do banco (pg_cron) a cada 10 segundos enquanto o relógio está rodando.
 export async function POST(request: Request) {

@@ -2,7 +2,7 @@
 // - Arquivos fixos do app (JS/CSS com hash, ícones, fontes): guardados no aparelho para abrir rápido.
 // - Páginas: sempre da rede; sem conexão, mostra /offline.html.
 // - Dados (/api) e áudios do Supabase: nunca guardados, para não mostrar valor velho.
-const VERSION = 'baraiada-v3';
+const VERSION = 'baraiada-v4';
 const STATIC_CACHE = `${VERSION}-static`;
 const PRECACHE = ['/offline.html', '/baraiada-logo.jpg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
@@ -54,17 +54,17 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: event.data ? event.data.text() : 'Baraiada' }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'Baraiada Poker Club', {
+  // Confirma ao servidor que a notificação chegou (diagnóstico); não atrasa a exibição.
+  const ack = self.registration.pushManager.getSubscription()
+    .then((subscription) => subscription && fetch('/api/push/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: subscription.endpoint }) }))
+    .catch(() => undefined);
+  event.waitUntil(Promise.all([ack, self.registration.showNotification(data.title || 'Baraiada Poker Club', {
     body: data.body || '',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     tag: data.tag || 'baraiada',
-    renotify: true,
-    requireInteraction: false,
-    silent: false,
-    vibrate: [400, 150, 400, 150, 400],
     data: { url: data.url || '/painel' },
-  }));
+  })]));
 });
 
 self.addEventListener('notificationclick', (event) => {
