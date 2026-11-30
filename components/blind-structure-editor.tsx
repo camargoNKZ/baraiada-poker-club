@@ -79,7 +79,38 @@ export function BlindStructureEditor({ levels, currentIndex, saving, onSave, sta
         </div>
       )}
 
-      <div className="max-h-[560px] overflow-auto"><table className="w-full min-w-[720px] text-left"><thead className="sticky top-0 bg-[#0c281f] text-[10px] uppercase tracking-[.13em] text-[#60786f]"><tr><th className="px-6 py-3">Nível</th><th className="py-3 text-right">Small blind</th><th className="py-3 text-right">Big blind</th><th className="py-3 text-right">Ante</th><th className="py-3 text-right">Minutos</th><th className="px-6 py-3 text-right">Ações</th></tr></thead><tbody>
+      {/* Celular: cada nível vira um cartão (a tabela precisaria rolar de lado). */}
+      <ul className="divide-y divide-white/8 sm:hidden">
+        {rows.map((row, index) => {
+          const isBreak = row.kind === 'break';
+          const levelNumber = levelNumbers[index];
+          const current = index === currentIndex && !dirty;
+          const field = (label: string, value: number, patch: (v: number) => Partial<Row>, aria: string) => (
+            <label className="text-[10px] font-bold uppercase tracking-[.1em] text-[#789087]">{label}<input aria-label={aria} type="number" min="0" inputMode="numeric" className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#081f18] px-2 text-right font-mono text-white outline-none focus:border-[#d7b66a]/60" value={value} onChange={(e) => update(index, patch(Number(e.target.value)))} /></label>
+          );
+          return <li key={row.key} className={`px-4 py-3 ${isBreak ? 'bg-[#d7b66a]/[.05]' : ''} ${current ? 'outline outline-1 -outline-offset-1 outline-[#65d19e]/50' : ''}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-[#e7ece9]">{isBreak ? <span className="flex items-center gap-2 text-[#d7b66a]"><Coffee className="size-3.5" /> Intervalo</span> : `Nível ${levelNumber}`}{current && <span className="ml-2 text-[10px] font-bold uppercase text-[#65d19e]">agora</span>}</p>
+              <div className="flex gap-0.5 text-[#8da79e]">
+                <button type="button" aria-label="Subir" disabled={index === 0} onClick={() => move(index, -1)} className="grid size-9 place-items-center rounded-lg hover:bg-white/5 disabled:opacity-30"><ArrowUp className="size-4" /></button>
+                <button type="button" aria-label="Descer" disabled={index === rows.length - 1} onClick={() => move(index, 1)} className="grid size-9 place-items-center rounded-lg hover:bg-white/5 disabled:opacity-30"><ArrowDown className="size-4" /></button>
+                <button type="button" aria-label="Inserir nível abaixo" onClick={() => insertAfter(index, 'level')} className="grid size-9 place-items-center rounded-lg hover:bg-white/5"><Plus className="size-4" /></button>
+                <button type="button" aria-label="Inserir intervalo abaixo" onClick={() => insertAfter(index, 'break')} className="grid size-9 place-items-center rounded-lg hover:bg-white/5"><Coffee className="size-4" /></button>
+                <button type="button" aria-label="Remover" disabled={rows.length <= 1} onClick={() => remove(index)} className="grid size-9 place-items-center rounded-lg text-[#d88383] hover:bg-[#d88383]/10 disabled:opacity-30"><Trash2 className="size-4" /></button>
+              </div>
+            </div>
+            <div className={`mt-2 grid gap-2 ${isBreak ? 'grid-cols-1' : 'grid-cols-4'}`}>
+              {!isBreak && <>
+                {field('SB', row.smallBlind, (v) => ({ smallBlind: v }), `Small blind do nível ${levelNumber}`)}
+                {field('BB', row.bigBlind, (v) => ({ bigBlind: v }), `Big blind do nível ${levelNumber}`)}
+                {field('Ante', row.ante, (v) => ({ ante: v }), `Ante do nível ${levelNumber}`)}
+              </>}
+              {field('Min', row.durationMinutes, (v) => ({ durationMinutes: v }), 'Duração em minutos')}
+            </div>
+          </li>;
+        })}
+      </ul>
+      <div className="hidden max-h-[560px] overflow-auto sm:block"><table className="w-full min-w-[720px] text-left"><thead className="sticky top-0 bg-[#0c281f] text-[10px] uppercase tracking-[.13em] text-[#60786f]"><tr><th className="px-6 py-3">Nível</th><th className="py-3 text-right">Small blind</th><th className="py-3 text-right">Big blind</th><th className="py-3 text-right">Ante</th><th className="py-3 text-right">Minutos</th><th className="px-6 py-3 text-right">Ações</th></tr></thead><tbody>
         {rows.map((row, index) => {
           const isBreak = row.kind === 'break';
           const levelNumber = levelNumbers[index];
