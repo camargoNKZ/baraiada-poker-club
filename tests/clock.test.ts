@@ -92,3 +92,18 @@ test('stack inicial dentro da faixa recomendada e fichas somando o stack', () =>
     assert.equal(l.smallBlind % 100, 0, `small ${l.smallBlind}`); assert.equal(l.bigBlind % 100, 0); assert.equal(l.ante % 100, 0);
   }
 });
+
+import { levelMessage } from '@/lib/push';
+
+test('texto da notificação de nível e de intervalo', () => {
+  const row = { blind_levels: structure, current_level: 0, timer_started_at: START, timer_paused_seconds: 20 * 60, small_blind: 0, big_blind: 0, ante: 0, level_minutes: 20 };
+  const realNow = Date.now;
+  try {
+    Date.now = () => START + 25 * 60_000;
+    assert.match(levelMessage(row).title, /Nível 2: 100\/200/);
+    Date.now = () => START + 45 * 60_000;
+    const brk = levelMessage(row);
+    assert.match(brk.title, /Intervalo · 10 min/);
+    assert.match(brk.body, /add-on/);
+  } finally { Date.now = realNow; }
+});
