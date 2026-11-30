@@ -92,7 +92,6 @@ export function AdminSelfPlay() {
   const addonChipsValue = state?.tournament?.addonChips ?? 0;
   const fichasFor = (n: number) => stackChips ? ` · ${(stackChips * n).toLocaleString('pt-BR')} fichas` : '';
   const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
-  const boughtChips = state?.player ? (state.player.entries + state.player.reentries) * stackChips + state.player.addons * addonChipsValue : 0;
   return (
     <section className="mx-auto max-w-2xl">
       {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
@@ -121,8 +120,8 @@ export function AdminSelfPlay() {
             </div>
 
             {state.player && (
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`], ...(stackChips ? [['Fichas compradas', `${boughtChips.toLocaleString('pt-BR')} fichas`]] : [])].map(([label, value]) => (
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`]].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-white/8 bg-black/10 p-3"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
                 ))}
               </div>

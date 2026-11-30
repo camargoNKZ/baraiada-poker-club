@@ -84,7 +84,6 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const addonChipsValue = state?.tournament?.addonChips ?? 0;
   const fichasFor = (n: number) => stackChips ? ` · ${(stackChips * n).toLocaleString('pt-BR')} fichas` : '';
   const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
-  const boughtChips = state?.player ? (state.player.entries + state.player.reentries) * stackChips + state.player.addons * addonChipsValue : 0;
   const askAddon = Boolean(state.tournament && state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }));
   // Quantas compras (entrada + reentradas) ainda cabem pelo tipo do torneio; null = sem limite.
   const buyinsLeft = state?.tournament && state.player ? remainingBuyins(state.tournament.type, state.tournament.maxBuyins, state.player.entries, state.player.reentries) : null;
@@ -155,8 +154,8 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
               ) : (
                 <>
                   <div className="mt-5 grid grid-cols-2 gap-3">
-                    {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`], ...(stackChips ? [['Fichas compradas', `${boughtChips.toLocaleString('pt-BR')} fichas`]] : [])].map(([label, value]) => (
-                      <div key={label} className={`rounded-xl border border-white/8 bg-black/10 p-3 ${label === 'Lançamentos' && !stackChips ? 'col-span-2' : ''}`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
+                    {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`]].map(([label, value]) => (
+                      <div key={label} className={`rounded-xl border border-white/8 bg-black/10 p-3 ${label === 'Lançamentos' ? 'col-span-2' : ''}`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
                     ))}
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
