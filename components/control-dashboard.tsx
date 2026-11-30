@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
 import { ChipsPanel } from '@/components/chips-panel';
+import { NextTournamentSetup } from '@/components/next-tournament-setup';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
 import { useTournamentState } from '@/hooks/use-tournament-state';
 import type { Permissions } from '@/lib/admin-auth';
@@ -144,11 +145,12 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       <div className="panel grid place-items-center rounded-[22px] border border-[#d7b66a]/15 px-6 py-16 text-center">
         <Trophy className="size-8 text-[#d7b66a]" />
         <h1 className="mt-4 font-heading text-2xl font-bold uppercase tracking-[.04em] text-[#f0e1b5]">Nenhum torneio em andamento</h1>
-        <p className="mt-2 max-w-md text-sm text-[#789087]">Para abrir as inscrições, comece um novo torneio: primeiro você dá o nome e configura valores, Pix, rake, premiação e estrutura de blinds.</p>
+        <p className="mt-2 max-w-md text-sm text-[#789087]">Para abrir as inscrições, prepare abaixo a estrutura de blinds e as fichas, depois clique em “Começar novo torneio” para definir nome, valores e premiação.</p>
         {error && <p className="mt-3 text-sm text-[#d88383]">{error}</p>}
         {showNewTournament && <NewTournamentForm template={state.template} saving={saving} error={error} onCancel={() => setShowNewTournament(false)} onSubmit={(config) => void startNewTournament(config)} />}
         {can.admin ? <Button onClick={() => setShowNewTournament(true)} disabled={saving} className="mt-6 h-11 bg-[#d7b66a] px-6 font-bold text-[#14251e] hover:bg-[#e5c779]"><Sparkles className="size-4" /> Começar novo torneio</Button> : <p className="mt-6 text-xs text-[#60786f]">Aguarde um administrador iniciar o próximo torneio.</p>}
       </div>
+      {can.admin && <NextTournamentSetup entryValue={state.template?.entryValue ?? 0} addonValue={state.template?.addonValue ?? 0} />}
     </div>
   );
 

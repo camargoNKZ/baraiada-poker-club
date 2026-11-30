@@ -1,3 +1,4 @@
+import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
 import { notifyTournamentChange } from '@/lib/realtime';
 import { brl, KIND_LABEL, logAction, playerName } from '@/lib/audit';
@@ -118,7 +119,10 @@ export async function POST(request: Request) {
       const name = String(body.name ?? '').trim().slice(0, 80);
       if (!name) return Response.json({ error: 'Informe o nome do torneio.' }, { status: 400 });
       const cents = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
-      const levels = sanitizeStructure(body.levels);
+      // Estrutura, stack e add-on vêm da preparação feita na aba Controle (ou do último torneio).
+      const setup = await loadNextSetup(db);
+      const sentLevels = sanitizeStructure(body.levels);
+      const levels = sentLevels.some((item) => item.kind === 'level') ? sentLevels : setup.blindLevels;
       if (!levels.some((item) => item.kind === 'level')) return Response.json({ error: 'Monte a estrutura de blinds com pelo menos um nível.' }, { status: 400 });
       const percentages = Array.isArray(body.payoutPercentages) ? body.payoutPercentages.map((value) => Math.round(Number(value) * 100) / 100) : [];
       if (!validPercentages(percentages)) return Response.json({ error: 'Os percentuais da premiação precisam somar 100% (de 1 a 20 posições).' }, { status: 400 });
@@ -129,6 +133,9 @@ export async function POST(request: Request) {
       const created = await db.from('tournaments').insert({
         ...(await lastTournamentTemplate(db)),
         name, type: normalizeType(body.type), max_buyins: normalizeMaxBuyins(normalizeType(body.type), body.maxBuyins),
+        // Stack e add-on escolhidos no formulário (senão, ficam os do último torneio).
+        starting_stack: chipCount(body.startingStack) ?? setup.startingStack,
+        addon_chips: chipCount(body.addonChips) ?? setup.addonChips,
         entry_value: cents(body.entryValue), reentry_value: cents(body.reentryValue), addon_value: cents(body.addonValue),
         payout_places: percentages.length, payout_percentages: percentages,
         rake_enabled: rakeEnabled, rake_percent: rakeEnabled ? rakePercent : 0,
