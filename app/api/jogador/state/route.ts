@@ -34,7 +34,7 @@ export async function GET() {
     if (!profile) return Response.json({ error: 'Acesso não autorizado.' }, { status: 401 });
 
     const db = getSupabase();
-    const tournamentResult = await db.from('tournaments').select('id, name, type, entry_value, reentry_value, addon_value, payout_places, current_level, blind_levels, timer_started_at, timer_paused_seconds, small_blind, big_blind, ante, level_minutes, rake_enabled, rake_percent, pix_key').eq('status', 'active').maybeSingle();
+    const tournamentResult = await db.from('tournaments').select('id, name, type, prize_bonus, prize_bonus_note, entry_value, reentry_value, addon_value, payout_places, current_level, blind_levels, timer_started_at, timer_paused_seconds, small_blind, big_blind, ante, level_minutes, rake_enabled, rake_percent, pix_key').eq('status', 'active').maybeSingle();
     if (tournamentResult.error) throw tournamentResult.error;
     const tournamentRow = tournamentResult.data;
     const [isSupport, roleLabel] = await Promise.all([isSupportProfile(db, profile.id), supportRoleLabel(db, profile.id)]);
@@ -58,7 +58,7 @@ export async function GET() {
       if (transactionsResult.error) throw transactionsResult.error;
       const allTransactions = (transactionsResult.data ?? []).map(transactionFromRow);
       // Premiação já sem o rake (se ligado), igual ao painel da sala.
-      pool = netPrizePool(prizePool(tournamentFromRow(tournamentRow) as any, [], allTransactions), { rakeEnabled: Boolean(tournamentRow.rake_enabled), rakePercent: Number(tournamentRow.rake_percent ?? 0) });
+      pool = netPrizePool(prizePool(tournamentFromRow(tournamentRow) as any, [], allTransactions), { prizeBonus: Number(tournamentRow.prize_bonus ?? 0), rakeEnabled: Boolean(tournamentRow.rake_enabled), rakePercent: Number(tournamentRow.rake_percent ?? 0) });
 
       if (player) {
         accounting = playerAccounting(player.id, allTransactions);

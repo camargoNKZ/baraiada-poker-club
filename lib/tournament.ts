@@ -9,7 +9,8 @@ export type Tournament = {
   payoutPercentages: number[]; // % do prêmio por posição; vazio = divisão padrão
   rakeEnabled: boolean; rakePercent: number; // rake descontado do total antes da premiação
   pixKey: string; // chave Pix que recebe os pagamentos do torneio
-  bubbleSaves?: number[]; // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
+  bubbleSaves?: number[];
+  prizeBonus?: number; prizeBonusNote?: string; // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;
 };
@@ -57,9 +58,9 @@ export function rakeAmount(gross: number, tournament: Pick<Tournament, 'rakeEnab
   return Math.min(Math.max(0, gross), Math.round(raw / PRIZE_STEP_CENTS) * PRIZE_STEP_CENTS);
 }
 
-// Premiação a dividir: total arrecadado menos o rake (se ligado).
-export function netPrizePool(gross: number, tournament: Pick<Tournament, 'rakeEnabled' | 'rakePercent'>) {
-  return Math.max(0, gross) - rakeAmount(gross, tournament);
+// Premiação a dividir: total arrecadado menos o rake (se ligado), mais o incremento (que não paga rake).
+export function netPrizePool(gross: number, tournament: Pick<Tournament, 'rakeEnabled' | 'rakePercent'> & { prizeBonus?: number }) {
+  return Math.max(0, gross) - rakeAmount(gross, tournament) + Math.max(0, Math.round(Number(tournament.prizeBonus) || 0));
 }
 
 export function playerAccounting(playerId: number, transactions: FinancialTransaction[]) {

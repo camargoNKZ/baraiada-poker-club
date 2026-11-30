@@ -49,7 +49,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   useEffect(() => {
     const t = state?.tournament;
     if (!t) return;
-    setForm({ name: t.name, type: t.type, maxBuyins: t.maxBuyins ? String(t.maxBuyins) : '3', pixKey: t.pixKey ?? '', entryValue: String(t.entryValue / 100), reentryValue: String(t.reentryValue / 100), addonValue: String(t.addonValue / 100), payoutPlaces: String(t.payoutPlaces), levelMinutes: String(t.levelMinutes), smallBlind: String(t.smallBlind), bigBlind: String(t.bigBlind), ante: String(t.ante) });
+    setForm({ prizeBonus: t.prizeBonus ? String(t.prizeBonus / 100) : '', prizeBonusNote: t.prizeBonusNote ?? '', name: t.name, type: t.type, maxBuyins: t.maxBuyins ? String(t.maxBuyins) : '3', pixKey: t.pixKey ?? '', entryValue: String(t.entryValue / 100), reentryValue: String(t.reentryValue / 100), addonValue: String(t.addonValue / 100), payoutPlaces: String(t.payoutPlaces), levelMinutes: String(t.levelMinutes), smallBlind: String(t.smallBlind), bigBlind: String(t.bigBlind), ante: String(t.ante) });
     setPercentages(payoutPercentagesOf(t).map(String));
     setRake({ enabled: t.rakeEnabled, percent: t.rakePercent ? String(t.rakePercent) : '' });
   }, [state?.tournament?.updatedAt]);
@@ -60,9 +60,10 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   const pending = charged - received;
   // Total arrecadado; a premiação é esse valor menos o rake (o que está sendo editado, para o admin ver antes de salvar).
   const grossPool = useMemo(() => state?.tournament ? prizePool(state.tournament, state.players, state.transactions) : 0, [state]);
-  const rakeSettings = can.admin ? { rakeEnabled: rake.enabled, rakePercent: Number(rake.percent) || 0 } : (state?.tournament ?? { rakeEnabled: false, rakePercent: 0 });
+  const rakeSettings = can.admin ? { rakeEnabled: rake.enabled, rakePercent: Number(rake.percent) || 0, prizeBonus: Math.round(Number(form.prizeBonus) * 100) || 0 } : (state?.tournament ?? { rakeEnabled: false, rakePercent: 0 });
   const rakeValue = rakeAmount(grossPool, rakeSettings);
   const pool = netPrizePool(grossPool, rakeSettings);
+  const bonusValue = Math.max(0, Number((rakeSettings as { prizeBonus?: number }).prizeBonus) || 0);
   const rakeOk = !rake.enabled || (Number(rake.percent) > 0 && Number(rake.percent) <= 50);
   // Premiação: percentuais em edição (admin) ou os salvos no torneio.
   const percentNumbers = percentages.map((value) => Number(value) || 0);
@@ -101,7 +102,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   }
 
   async function saveSettingsCore() {
-    return mutate({ action: 'updateTournament', ...form, entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100), payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers, rakeEnabled: rake.enabled, rakePercent: rake.enabled ? Number(rake.percent) : 0 });
+    return mutate({ action: 'updateTournament', ...form, prizeBonus: Math.round(Number(form.prizeBonus) * 100) || 0, entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100), payoutPlaces: percentNumbers.length, payoutPercentages: percentNumbers, rakeEnabled: rake.enabled, rakePercent: rake.enabled ? Number(rake.percent) : 0 });
   }
 
   async function addPlayer(event: FormEvent) {
@@ -240,7 +241,10 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
             <label className={`sm:col-span-2 ${labelClass}`}>Nome do torneio<input className={fieldClass} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
             <label className={labelClass}>Tipo<select className={fieldClass} value={form.type || ''} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TOURNAMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>{form.type === 'Reentrada limitada' && <label className={labelClass}>Limite de entradas + reentradas<input type="number" min="2" max="20" className={fieldClass} value={form.maxBuyins || ''} onChange={(e) => setForm({ ...form, maxBuyins: e.target.value })} /></label>}<p className="text-[11px] text-[#8da79e] sm:col-span-full">{typeDescription(form.type || '', Number(form.maxBuyins) || null)}. A entrada ou reentrada dupla conta como 2.</p>
             {[['entryValue', 'Entrada padrão (R$)'], ['reentryValue', 'Reentrada padrão (R$)'], ['addonValue', 'Add-on padrão (R$)']].map(([key, label]) => <label key={key} className={labelClass}>{label}<input min="0" type="number" className={fieldClass} value={form[key] || ''} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
-            <label className={`sm:col-span-2 lg:col-span-3 ${labelClass}`}>Chave Pix para receber os pagamentos<input placeholder="CPF, telefone, e-mail ou chave aleatória" maxLength={140} className={fieldClass} value={form.pixKey || ''} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} /></label>
+<label className={` ${labelClass}`}>Incremento na premiação (R$)<input type="number" min="0" step="0.01" placeholder="0" className={fieldClass} value={form.prizeBonus || ''} onChange={(e) => setForm({ ...form, prizeBonus: e.target.value })} /></label>
+            <label className={` ${labelClass}`}>De onde vem o incremento<input maxLength={80} placeholder="Ex.: Fundo do anual 2026" className={fieldClass} value={form.prizeBonusNote || ''} onChange={(e) => setForm({ ...form, prizeBonusNote: e.target.value })} /></label>
+            <p className="text-[11px] text-[#8da79e] sm:col-span-full">O incremento é somado ao prêmio depois do rake (não paga rake). Use para fundos como o do torneio anual pago mês a mês.</p>
+                        <label className={`sm:col-span-2 lg:col-span-3 ${labelClass}`}>Chave Pix para receber os pagamentos<input placeholder="CPF, telefone, e-mail ou chave aleatória" maxLength={140} className={fieldClass} value={form.pixKey || ''} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} /></label>
           </div>
           <div className="mt-6 border-t border-white/8 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -254,7 +258,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
                 {rake.enabled && <label className="flex items-center gap-1"><input aria-label="Percentual do rake" type="number" min="0.5" max="50" step="0.5" value={rake.percent} onChange={(e) => setRake({ ...rake, percent: e.target.value })} className="h-9 w-20 rounded-lg border border-white/10 bg-[#081f18] px-2 text-right font-mono text-sm text-white outline-none focus:border-[#d7b66a]/60" /><span className="text-xs text-[#789087]">%</span></label>}
               </div>
             </div>
-            {rake.enabled && <p className={`mt-2 text-xs ${rakeOk ? 'text-[#8da79e]' : 'text-[#e5a0a0]'}`}>{rakeOk ? `Hoje: ${money(grossPool)} arrecadado − ${money(rakeValue)} de rake = ${money(pool)} de premiação.` : 'Informe um percentual entre 0,5% e 50%.'}</p>}
+            {rake.enabled && <p className={`mt-2 text-xs ${rakeOk ? 'text-[#8da79e]' : 'text-[#e5a0a0]'}`}>{rakeOk ? `Hoje: ${money(grossPool)} arrecadado − ${money(rakeValue)} de rake${bonusValue ? ` + ${money(bonusValue)} de incremento` : ''} = ${money(pool)} de premiação.` : 'Informe um percentual entre 0,5% e 50%.'}</p>}
           </div>
           <div className="mt-6 border-t border-white/8 pt-5">
             <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Divisão da premiação</h3><p className="mt-1 text-xs text-[#718a81]">Percentual do prêmio para cada posição. Precisa somar 100%. Os valores são arredondados para reais terminados em 0 ou 5.</p>{pool % 500 !== 0 && <p className="mt-1 text-xs text-[#e3c578]">O prêmio atual ({money(pool)}) não é múltiplo de R$ 5: a diferença fica com o 1º lugar.</p>}</div>
@@ -265,7 +269,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
           
         </form>}
 
-        <article className="felt-card rounded-[22px] border border-white/9 p-5 sm:p-6"><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Premiação projetada</p><h2 className="mt-2 text-xl font-semibold text-white">{money(pool)} em prêmios</h2><p className="mt-1 text-xs text-[#83a397]">{rakeValue ? `${money(grossPool)} arrecadado − ${money(rakeValue)} de rake (${rakeSettings.rakePercent}%).` : 'Calculada pelos valores efetivamente lançados, sem rake.'}</p><div className="mt-5 space-y-2">{awards.map((value, index) => <div key={index} className="flex items-center gap-3 rounded-xl border border-white/7 bg-black/10 px-4 py-3"><span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${index < 3 ? 'bg-[#d7b66a] text-[#14251e]' : 'bg-white/7 text-[#9ab0a8]'}`}>{index + 1}º</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/20"><div className="h-full rounded-full bg-[#d7b66a]/75" style={{ width: `${pool ? (value / pool) * 100 : 0}%` }} /></div><strong className="w-24 text-right font-mono text-sm text-white">{money(value)}</strong></div>)}</div></article>
+        <article className="felt-card rounded-[22px] border border-white/9 p-5 sm:p-6"><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">Premiação projetada</p><h2 className="mt-2 text-xl font-semibold text-white">{money(pool)} em prêmios</h2><p className="mt-1 text-xs text-[#83a397]">{`${money(grossPool)} arrecadado${rakeValue ? ` − ${money(rakeValue)} de rake (${rakeSettings.rakePercent}%)` : ''}${bonusValue ? ` + ${money(bonusValue)} de incremento${(form.prizeBonusNote || state.tournament.prizeBonusNote) ? ` (${form.prizeBonusNote || state.tournament.prizeBonusNote})` : ''}` : ''}.`}</p><div className="mt-5 space-y-2">{awards.map((value, index) => <div key={index} className="flex items-center gap-3 rounded-xl border border-white/7 bg-black/10 px-4 py-3"><span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${index < 3 ? 'bg-[#d7b66a] text-[#14251e]' : 'bg-white/7 text-[#9ab0a8]'}`}>{index + 1}º</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/20"><div className="h-full rounded-full bg-[#d7b66a]/75" style={{ width: `${pool ? (value / pool) * 100 : 0}%` }} /></div><strong className="w-24 text-right font-mono text-sm text-white">{money(value)}</strong></div>)}</div></article>
       </section>
       {can.admin && <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#d7b66a]/25 bg-[#120e0b]/95 px-4 py-3 shadow-[0_12px_30px_rgb(0_0_0/40%)] backdrop-blur">
         {saveNote && <p className="mr-auto text-xs text-[#d7b66a]">{saveNote}</p>}

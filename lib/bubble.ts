@@ -13,7 +13,7 @@ const brl = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency
 export type BubbleProposal = { id: number; place: number; amount: number; status: string; voted: number; total: number; accepted?: number; myVote?: boolean | null; eligible?: boolean };
 
 function tournamentLike(row: Row) {
-  return { payoutPlaces: Number(row.payout_places), payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages as number[] : [], bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), entryValue: Number(row.entry_value), reentryValue: Number(row.reentry_value), addonValue: Number(row.addon_value) } as unknown as Tournament;
+  return { payoutPlaces: Number(row.payout_places), payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages as number[] : [], bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), prizeBonus: Number(row.prize_bonus ?? 0), entryValue: Number(row.entry_value), reentryValue: Number(row.reentry_value), addonValue: Number(row.addon_value) } as unknown as Tournament;
 }
 
 async function currentPool(db: Db, row: Row) {

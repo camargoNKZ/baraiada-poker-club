@@ -125,3 +125,8 @@ test('salvar o 4º: valor fixo sai do prêmio e os pagos dividem o resto', () =>
   assert.equal(two.length, 5);
   assert.equal(two.reduce((a, b) => a + b, 0), 100000);
 });
+
+test('incremento na premiação soma depois do rake', () => {
+  assert.equal(netPrizePool(100000, { rakeEnabled: true, rakePercent: 10, prizeBonus: 30000 }), 120000);
+  assert.equal(netPrizePool(100000, { rakeEnabled: false, rakePercent: 0, prizeBonus: 0 }), 100000);
+});
