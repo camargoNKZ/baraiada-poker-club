@@ -1,0 +1,3 @@
+-- "Salvar" colocados além da premiação (costume do home game): valores fixos para o 4º, 5º...
+-- O valor sai do prêmio total; os lugares originais dividem o restante pelos mesmos percentuais.
+alter table public.tournaments add column if not exists bubble_saves jsonb not null default '[]'::jsonb;

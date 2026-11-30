@@ -1,3 +1,4 @@
+import { cancelProposal, propose, proposalView } from '@/lib/bubble';
 import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
 import { notifyTournamentChange } from '@/lib/realtime';
@@ -7,7 +8,7 @@ import { FORBIDDEN_MESSAGE, getAdminUser, type Permissions } from '@/lib/admin-a
 import { clampIndex, clockAt, levelsOf, purchaseBlockedReason, sanitizeStructure } from '@/lib/blinds';
 import { getSupabase } from '@/lib/supabase-server';
 import { errorResponse, throwIfError } from '@/lib/db-errors';
-import { defaultTournament, payoutPercentagesOf, payouts, pointsForPosition, prizePool, rakeAmount, validPercentages } from '@/lib/tournament';
+import { bubbleSavesOf, defaultTournament, netPrizePool, payoutPercentagesOf, pointsForPosition, prizePool, prizeTable, rakeAmount, validPercentages } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ const chipCount = (value: unknown) => { const n = Math.round(Number(value)); ret
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
+  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
 }
 
 function tournamentToRow(row: typeof defaultTournament) {
@@ -34,7 +35,7 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -83,7 +84,9 @@ async function loadState(privateData = false) {
 
   const players = (playerResult.data ?? []).map(playerFromRow).map((player) => privateData ? player : { ...player, phone: '', email: '', document: '', notes: '' });
   const transactions = (transactionResult.data ?? []).map(transactionFromRow).map((item) => privateData ? item : { ...item, paymentMethod: '', note: '' });
-  return { tournament, players, transactions, serverNow: Date.now(), needsNewTournament: false };
+  // Votação da bolha (só para a equipe: contagem de votos, sem revelar quem votou o quê).
+  const bubble = privateData && tournament ? await proposalView(db, Number(tournament.id)) : null;
+  return { tournament, players, transactions, serverNow: Date.now(), needsNewTournament: false, bubble };
 }
 
 export async function GET() {
@@ -140,6 +143,7 @@ export async function POST(request: Request) {
         payout_places: percentages.length, payout_percentages: percentages,
         rake_enabled: rakeEnabled, rake_percent: rakeEnabled ? rakePercent : 0,
         pix_key: String(body.pixKey ?? '').trim().slice(0, 140),
+        prize_bonus: Math.max(0, Math.round(Number(body.prizeBonus) || 0)), prize_bonus_note: String(body.prizeBonusNote ?? '').trim().slice(0, 80),
         blind_levels: levels, current_level: 0, timer_started_at: null, timer_paused_seconds: levels[0].durationMinutes * 60,
         level_minutes: first.durationMinutes, small_blind: first.smallBlind, big_blind: first.bigBlind, ante: first.ante,
         updated_at: Date.now(), status: 'active',
@@ -155,7 +159,7 @@ export async function POST(request: Request) {
 
     if (action === 'updateTournament') {
       const newType = normalizeType(body.type || current.type);
-      const values = { name: String(body.name || current.name), type: newType, max_buyins: normalizeMaxBuyins(newType, body.maxBuyins ?? current.maxBuyins), entry_value: Math.max(0, Math.round(Number(body.entryValue) || 0)), reentry_value: Math.max(0, Math.round(Number(body.reentryValue) || 0)), addon_value: Math.max(0, Math.round(Number(body.addonValue) || 0)), payout_places: Math.max(1, Math.min(20, Number(body.payoutPlaces) || 1)), payout_percentages: [] as number[], pix_key: String(body.pixKey ?? '').trim().slice(0, 140), rake_enabled: Boolean(body.rakeEnabled), rake_percent: Math.max(0, Math.min(50, Math.round(Number(body.rakePercent) * 100) / 100 || 0)), updated_at: Date.now() };
+      const values = { prize_bonus: body.prizeBonus === undefined ? Number(current.prizeBonus ?? 0) : Math.max(0, Math.round(Number(body.prizeBonus) || 0)), prize_bonus_note: body.prizeBonusNote === undefined ? String(current.prizeBonusNote ?? '') : String(body.prizeBonusNote).trim().slice(0, 80), name: String(body.name || current.name), type: newType, max_buyins: normalizeMaxBuyins(newType, body.maxBuyins ?? current.maxBuyins), entry_value: Math.max(0, Math.round(Number(body.entryValue) || 0)), reentry_value: Math.max(0, Math.round(Number(body.reentryValue) || 0)), addon_value: Math.max(0, Math.round(Number(body.addonValue) || 0)), payout_places: Math.max(1, Math.min(20, Number(body.payoutPlaces) || 1)), payout_percentages: [] as number[], pix_key: String(body.pixKey ?? '').trim().slice(0, 140), rake_enabled: Boolean(body.rakeEnabled), rake_percent: Math.max(0, Math.min(50, Math.round(Number(body.rakePercent) * 100) / 100 || 0)), updated_at: Date.now() };
       if (values.rake_enabled && !(values.rake_percent > 0)) return Response.json({ error: 'Informe o percentual do rake (maior que 0 e até 50%).' }, { status: 400 });
       // Percentuais por posição: precisam somar 100%. Lista vazia = divisão padrão.
       if (Array.isArray(body.payoutPercentages) && body.payoutPercentages.length) {
@@ -165,7 +169,25 @@ export async function POST(request: Request) {
         values.payout_places = percentages.length;
       }
       const result = await db.from('tournaments').update(values).eq('id', current.id); if (result.error) throw result.error;
-      audit = { tournamentId: current.id, action: 'updateTournament', summary: `Alterou a configuração do torneio: ${values.type}${values.max_buyins ? ` (limite ${values.max_buyins})` : ''}, entrada ${brl(values.entry_value)}, reentrada ${brl(values.reentry_value)}, add-on ${brl(values.addon_value)}, ${values.payout_places} lugares premiados${values.payout_percentages.length ? ` (${values.payout_percentages.join(' / ')}%)` : ' (divisão padrão)'}, ${values.rake_enabled ? `rake de ${values.rake_percent}%` : 'sem rake'}`, details: { before: { entryValue: current.entryValue, reentryValue: current.reentryValue, addonValue: current.addonValue, payoutPlaces: current.payoutPlaces, payoutPercentages: current.payoutPercentages }, after: values } };
+      audit = { tournamentId: current.id, action: 'updateTournament', summary: `Alterou a configuração do torneio: ${values.type}${values.prize_bonus ? `, incremento ${brl(values.prize_bonus)}${values.prize_bonus_note ? ` (${values.prize_bonus_note})` : ''}` : ''}${values.max_buyins ? ` (limite ${values.max_buyins})` : ''}, entrada ${brl(values.entry_value)}, reentrada ${brl(values.reentry_value)}, add-on ${brl(values.addon_value)}, ${values.payout_places} lugares premiados${values.payout_percentages.length ? ` (${values.payout_percentages.join(' / ')}%)` : ' (divisão padrão)'}, ${values.rake_enabled ? `rake de ${values.rake_percent}%` : 'sem rake'}`, details: { before: { entryValue: current.entryValue, reentryValue: current.reentryValue, addonValue: current.addonValue, payoutPlaces: current.payoutPlaces, payoutPercentages: current.payoutPercentages }, after: values } };
+    } else if (action === 'removeBubbleSave') {
+      // "Salvar" o próximo colocado com um valor fixo (sai do prêmio total) ou desfazer o último salvo.
+      const saves = bubbleSavesOf(current);
+      {
+        if (!saves.length) return Response.json({ error: 'Não há colocado salvo para desfazer.' }, { status: 400 });
+        const removed = saves.pop()!;
+        const result = await db.from('tournaments').update({ bubble_saves: saves }).eq('id', current.id); if (result.error) throw result.error;
+        audit = { tournamentId: current.id, action: 'removeBubbleSave', summary: `Desfez o salvo do ${payoutPercentagesOf(current).length + saves.length + 1}º lugar (${brl(removed)})` };
+      }
+    } else if (action === 'bubblePropose') {
+      // O admin propõe um valor; os jogadores em jogo votam de forma anônima pelo app.
+      const amount = Math.round(Number(body.amount) || 0);
+      const result = await propose(db, activeRow, amount, staff!.id);
+      if ('error' in result) return Response.json({ error: result.error }, { status: 400 });
+      audit = { tournamentId: current.id, action: 'bubblePropose', summary: `Abriu votação para salvar o ${result.place}º colocado com ${brl(amount)}` };
+    } else if (action === 'bubbleCancel') {
+      if (!(await cancelProposal(db, current.id))) return Response.json({ error: 'Não há votação aberta.' }, { status: 400 });
+      audit = { tournamentId: current.id, action: 'bubbleCancel', summary: 'Cancelou a votação da bolha' };
     } else if (action === 'saveChips') {
       // Stack inicial e fichas do add-on do torneio (aba Configuração → Fichas).
       const values = { starting_stack: chipCount(body.startingStack), addon_chips: chipCount(body.addonChips) };
@@ -258,8 +280,8 @@ export async function POST(request: Request) {
       // Prêmio = total arrecadado menos o rake (se ligado).
       const gross = prizePool(current, [], (txResult.data ?? []).map(transactionFromRow));
       const rake = rakeAmount(gross, current);
-      const pool = gross - rake;
-      const prizeList = payouts(pool, current);
+      const pool = gross - rake + Math.max(0, Number(current.prizeBonus) || 0);
+      const prizeList = prizeTable(pool, current);
       const resultsRows = ranked.map((p, index) => {
         const eligible = p.status === 'active' || Boolean(p.self_eliminated);
         return { player_id: p.id, player_name: p.name, position: index + 1, points: eligible ? pointsForPosition(index + 1) : 0, prize_amount: prizeList[index] ?? 0 };

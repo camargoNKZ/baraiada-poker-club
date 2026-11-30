@@ -6,6 +6,7 @@ import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { BarChart3, CircleDollarSign, Clock3, ExternalLink, Flag, LoaderCircle, LogOut, Sparkles, Trophy, Tv, UserPlus } from 'lucide-react';
 import { allowsReentry, remainingBuyins } from '@/lib/tournament-type';
 import { PushToggle } from '@/components/push-toggle';
+import { BubbleVotePrompt } from '@/components/bubble-save-card';
 import { MyArea } from '@/components/my-area';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -19,7 +20,7 @@ type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: 
 type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
 type ExtractItem = { id: number; kind: string; quantity: number; totalAmount: number; createdAt: number };
-type JogadorState = { profile: PlayerProfile; roleLabel: string; tournament: Tournament | null; player: PlayerRow | null; requests: PlayerRequest[]; accounting: Accounting; extract: ExtractItem[]; pool: number; paymentClaim: ClaimStatus; prizes: PrizeItem[] };
+type JogadorState = { profile: PlayerProfile; roleLabel: string; tournament: Tournament | null; player: PlayerRow | null; requests: PlayerRequest[]; accounting: Accounting; extract: ExtractItem[]; pool: number; paymentClaim: ClaimStatus; prizes: PrizeItem[]; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
 const kindLabel: Record<string, string> = { register: 'Inscrição', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on' };
 const requestLabel = (kind: string, quantity: number) => `${kindLabel[kind] ?? kind}${quantity > 1 && (kind === 'entry' || kind === 'reentry') ? ' dupla' : ''}`;
@@ -118,6 +119,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
         </nav>
 
         {/* Avisos do intervalo aparecem em qualquer aba. */}
+            <BubbleVotePrompt proposal={state.bubble} onVoted={() => void refresh()} />
             {state.tournament && askAddon && <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={sending} onYes={() => sendRequest('addon', 1)} onNo={declineAddon} />}
             {state.tournament && !askAddon && state.player && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
         {tab === 'area' ? <MyArea embedded /> : <>

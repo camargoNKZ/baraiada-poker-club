@@ -121,7 +121,7 @@ export function ClosingPanel({ canRegisterExternal = false }: { canRegisterExter
           {[
             { label: 'Arrecadado', value: money(s!.gross), detail: 'Entradas, reentradas e add-ons', icon: ReceiptText },
             { label: 'Rake', value: money(s!.rake), detail: closing.tournament.rakeEnabled ? `${closing.tournament.rakePercent}% do arrecadado` : 'Sem rake neste torneio', icon: Wallet },
-            { label: 'Premiação', value: money(s!.prizePool), detail: `${money(s!.prizesPaid)} pagos · ${money(s!.prizesPending)} a pagar`, icon: Medal },
+            { label: 'Premiação', value: money(s!.prizePool), detail: `${s!.bonus ? `inclui ${money(s!.bonus)} de ${s!.bonusNote || 'incremento'} · ` : ''}${money(s!.prizesPaid)} pagos · ${money(s!.prizesPending)} a pagar`, icon: Medal },
             { label: 'Recebido dos jogadores', value: money(s!.received), detail: s!.outstanding > 0 ? `${money(s!.outstanding)} ainda a receber` : 'Todos quitados', icon: Check, alert: s!.outstanding > 0 },
           ].map((item) => <article key={item.label} className="metric-card rounded-[18px] border border-white/8 p-5"><div className="flex items-start justify-between"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#789087]">{item.label}</p><item.icon className="size-4 text-[#d7b66a]" /></div><p className="mt-4 text-2xl font-semibold tracking-[-0.04em] text-white">{item.value}</p><p className={`mt-1 text-xs ${item.alert ? 'text-[#e3c578]' : 'text-[#6f887f]'}`}>{item.detail}</p></article>)}
         </section>

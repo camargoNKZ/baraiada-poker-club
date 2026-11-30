@@ -9,6 +9,8 @@ export type Tournament = {
   payoutPercentages: number[]; // % do prêmio por posição; vazio = divisão padrão
   rakeEnabled: boolean; rakePercent: number; // rake descontado do total antes da premiação
   pixKey: string; // chave Pix que recebe os pagamentos do torneio
+  bubbleSaves?: number[];
+  prizeBonus?: number; prizeBonusNote?: string; // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;
 };
@@ -32,7 +34,7 @@ export type FinancialTransaction = {
 // Configuração sugerida para o próximo torneio (formulário "Começar novo torneio").
 export type TournamentTemplate = { name: string; type: string; maxBuyins: number | null; startingStack: number | null; addonChips: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPercentages: number[]; rakeEnabled: boolean; rakePercent: number; pixKey: string; blindLevels: BlindLevel[] };
 
-export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null };
+export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null ; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
 export const defaultTournament: Tournament = {
   id: 1, name: 'Main Event — Clube Paulista', type: 'Reentrada ilimitada', maxBuyins: null, startingStack: null, addonChips: null,
@@ -56,9 +58,9 @@ export function rakeAmount(gross: number, tournament: Pick<Tournament, 'rakeEnab
   return Math.min(Math.max(0, gross), Math.round(raw / PRIZE_STEP_CENTS) * PRIZE_STEP_CENTS);
 }
 
-// Premiação a dividir: total arrecadado menos o rake (se ligado).
-export function netPrizePool(gross: number, tournament: Pick<Tournament, 'rakeEnabled' | 'rakePercent'>) {
-  return Math.max(0, gross) - rakeAmount(gross, tournament);
+// Premiação a dividir: total arrecadado menos o rake (se ligado), mais o incremento (que não paga rake).
+export function netPrizePool(gross: number, tournament: Pick<Tournament, 'rakeEnabled' | 'rakePercent'> & { prizeBonus?: number }) {
+  return Math.max(0, gross) - rakeAmount(gross, tournament) + Math.max(0, Math.round(Number(tournament.prizeBonus) || 0));
 }
 
 export function playerAccounting(playerId: number, transactions: FinancialTransaction[]) {
@@ -131,4 +133,17 @@ export function remainingSeconds(tournament: Tournament, now = Date.now()) {
 
 export function money(cents: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+}
+
+// Colocados "salvos" (costume do home game): cada um recebe um valor fixo, que sai do prêmio total.
+// Os lugares originais dividem o restante pelos mesmos percentuais (cada um contribui na proporção do que ganharia).
+export function bubbleSavesOf(tournament: { bubbleSaves?: unknown }) {
+  return Array.isArray(tournament.bubbleSaves) ? tournament.bubbleSaves.map((v) => Math.max(0, Math.round(Number(v) || 0))).filter((v) => v > 0) : [];
+}
+
+// Valor de cada posição, incluindo os salvos no fim da lista.
+export function prizeTable(total: number, tournament: Pick<Tournament, 'payoutPlaces' | 'payoutPercentages'> & { bubbleSaves?: unknown }) {
+  const saves = bubbleSavesOf(tournament);
+  const reserved = Math.min(Math.max(0, total), saves.reduce((sum, v) => sum + v, 0));
+  return [...payouts(Math.max(0, total) - reserved, tournament), ...saves];
 }
