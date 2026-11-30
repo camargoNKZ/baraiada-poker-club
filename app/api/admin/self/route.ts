@@ -1,3 +1,4 @@
+import { proposalView } from '@/lib/bubble';
 import { brl, KIND_LABEL, logAction, playerName, profileName } from '@/lib/audit';
 import { notifyTournamentChange } from '@/lib/realtime';
 import { getAdminUser } from '@/lib/admin-auth';
@@ -72,7 +73,8 @@ async function buildSelfState(db: Db, admin: { id: string; name: string; nicknam
     tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon', tournament.type, tournament.addonValue));
   }
 
-  return {
+  const bubble = tournamentRow && player ? await proposalView(db, Number(tournamentRow.id), Number(player.id)) : null;
+  return { bubble,
     profile: { name: admin.name, nickname: admin.nickname, phone: admin.phone, email: admin.email },
     roleLabel,
     tournament,

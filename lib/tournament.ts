@@ -33,7 +33,7 @@ export type FinancialTransaction = {
 // Configuração sugerida para o próximo torneio (formulário "Começar novo torneio").
 export type TournamentTemplate = { name: string; type: string; maxBuyins: number | null; startingStack: number | null; addonChips: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPercentages: number[]; rakeEnabled: boolean; rakePercent: number; pixKey: string; blindLevels: BlindLevel[] };
 
-export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null };
+export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null ; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
 export const defaultTournament: Tournament = {
   id: 1, name: 'Main Event — Clube Paulista', type: 'Reentrada ilimitada', maxBuyins: null, startingStack: null, addonChips: null,

@@ -1,4 +1,5 @@
 'use client';
+import { BubbleVotePrompt } from '@/components/bubble-save-card';
 
 import { MyPrizes, type PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
@@ -25,6 +26,7 @@ type SelfState = {
   pool?: number;
   paymentClaim?: ClaimStatus;
   prizes?: PrizeItem[];
+  bubble?: import('@/lib/bubble').BubbleProposal | null;
 };
 
 export function AdminSelfPlay() {
@@ -111,6 +113,7 @@ export function AdminSelfPlay() {
       ) : (
         <>
           <MyPrizes prizes={state.prizes} />
+          <BubbleVotePrompt proposal={state.bubble} onVoted={() => void refresh()} />
           {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) ? <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
           {state.player && state.accounting && !shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
           <section className="panel mb-4 rounded-[22px] border border-[#c9a45a]/20 p-6">

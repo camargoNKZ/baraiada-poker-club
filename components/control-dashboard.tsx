@@ -77,7 +77,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   const activePlayers = state?.players.filter((item) => item.status === 'active').length ?? 0;
   // Bolha (reentradas fechadas): a até 2 eliminações da premiação, o admin decide se "salva" o próximo colocado.
   const savesNow = state?.tournament ? bubbleSavesOf(state.tournament) : [];
-  const bubbleDecision = Boolean(state?.tournament) && !rebuyOpen && activePlayers > 1 && activePlayers <= awards.length + 2 && (activePlayers > awards.length || savesNow.length > 0);
+  const bubbleDecision = Boolean(state?.tournament) && !rebuyOpen && activePlayers > 1 && activePlayers <= awards.length + 2 && (activePlayers > awards.length || savesNow.length > 0 || Boolean(state?.bubble));
   const registeredPlayers = state?.players.filter((item) => item.status === 'registered').length ?? 0;
 
   // Um único "Salvar alterações" na aba Configuração: torneio, estrutura de blinds e fichas.
@@ -196,7 +196,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       {tab === 'live' || !can.admin ? <>
       <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} /></div>
       {/* Decisão da bolha: "salvar" o próximo colocado com um valor fixo (costume do home game). */}
-      {can.admin && bubbleDecision && <BubbleSaveCard place={awards.length + 1} players={activePlayers} paid={awards.length} suggestion={state.tournament.entryValue} saves={bubbleSavesOf(state.tournament)} saving={saving} onSave={(amount) => mutate({ action: 'bubbleSave', amount })} onUndo={() => mutate({ action: 'removeBubbleSave' })} />}
+      {can.admin && bubbleDecision && <BubbleSaveCard place={awards.length + 1} players={activePlayers} paid={awards.length} suggestion={state.tournament.entryValue} saves={bubbleSavesOf(state.tournament)} proposal={state.bubble} saving={saving} onPropose={(amount) => mutate({ action: 'bubblePropose', amount })} onCancel={() => mutate({ action: 'bubbleCancel' })} onUndo={() => mutate({ action: 'removeBubbleSave' })} />}
       {/* Solicitações e pagamentos informados (antes era uma página separada). */}
       {can.finance && <div id="solicitacoes" className="scroll-mt-[136px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>}
       <section id="resumo" className="mb-4 grid scroll-mt-[136px] grid-cols-2 gap-3 xl:grid-cols-4">

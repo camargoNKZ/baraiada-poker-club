@@ -1,3 +1,4 @@
+import { cancelProposal, propose, proposalView } from '@/lib/bubble';
 import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
 import { notifyTournamentChange } from '@/lib/realtime';
@@ -34,7 +35,7 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubbleSave: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -83,7 +84,9 @@ async function loadState(privateData = false) {
 
   const players = (playerResult.data ?? []).map(playerFromRow).map((player) => privateData ? player : { ...player, phone: '', email: '', document: '', notes: '' });
   const transactions = (transactionResult.data ?? []).map(transactionFromRow).map((item) => privateData ? item : { ...item, paymentMethod: '', note: '' });
-  return { tournament, players, transactions, serverNow: Date.now(), needsNewTournament: false };
+  // Votação da bolha (só para a equipe: contagem de votos, sem revelar quem votou o quê).
+  const bubble = privateData && tournament ? await proposalView(db, Number(tournament.id)) : null;
+  return { tournament, players, transactions, serverNow: Date.now(), needsNewTournament: false, bubble };
 }
 
 export async function GET() {
@@ -166,24 +169,24 @@ export async function POST(request: Request) {
       }
       const result = await db.from('tournaments').update(values).eq('id', current.id); if (result.error) throw result.error;
       audit = { tournamentId: current.id, action: 'updateTournament', summary: `Alterou a configuração do torneio: ${values.type}${values.max_buyins ? ` (limite ${values.max_buyins})` : ''}, entrada ${brl(values.entry_value)}, reentrada ${brl(values.reentry_value)}, add-on ${brl(values.addon_value)}, ${values.payout_places} lugares premiados${values.payout_percentages.length ? ` (${values.payout_percentages.join(' / ')}%)` : ' (divisão padrão)'}, ${values.rake_enabled ? `rake de ${values.rake_percent}%` : 'sem rake'}`, details: { before: { entryValue: current.entryValue, reentryValue: current.reentryValue, addonValue: current.addonValue, payoutPlaces: current.payoutPlaces, payoutPercentages: current.payoutPercentages }, after: values } };
-    } else if (action === 'bubbleSave' || action === 'removeBubbleSave') {
+    } else if (action === 'removeBubbleSave') {
       // "Salvar" o próximo colocado com um valor fixo (sai do prêmio total) ou desfazer o último salvo.
       const saves = bubbleSavesOf(current);
-      if (action === 'removeBubbleSave') {
+      {
         if (!saves.length) return Response.json({ error: 'Não há colocado salvo para desfazer.' }, { status: 400 });
         const removed = saves.pop()!;
         const result = await db.from('tournaments').update({ bubble_saves: saves }).eq('id', current.id); if (result.error) throw result.error;
         audit = { tournamentId: current.id, action: 'removeBubbleSave', summary: `Desfez o salvo do ${payoutPercentagesOf(current).length + saves.length + 1}º lugar (${brl(removed)})` };
-      } else {
-        const amount = Math.round(Number(body.amount) || 0);
-        if (!(amount > 0) || amount % 500 !== 0) return Response.json({ error: 'Informe um valor em reais terminado em 0 ou 5.' }, { status: 400 });
-        const poolNow = netPrizePool(prizePool(current, [], await db.from('financial_transactions').select('*').eq('tournament_id', current.id).then((r) => (r.data ?? []).map(transactionFromRow))), current);
-        const after = prizeTable(poolNow, { ...current, bubbleSaves: [...saves, amount] });
-        const lastPaid = after[after.length - saves.length - 2];
-        if (lastPaid === undefined || amount > lastPaid) return Response.json({ error: `O salvo não pode ganhar mais que o último premiado (${brl(lastPaid ?? 0)}).` }, { status: 400 });
-        const result = await db.from('tournaments').update({ bubble_saves: [...saves, amount] }).eq('id', current.id); if (result.error) throw result.error;
-        audit = { tournamentId: current.id, action: 'bubbleSave', summary: `Salvou o ${after.length}º lugar com ${brl(amount)} (sai do prêmio total)` };
       }
+    } else if (action === 'bubblePropose') {
+      // O admin propõe um valor; os jogadores em jogo votam de forma anônima pelo app.
+      const amount = Math.round(Number(body.amount) || 0);
+      const result = await propose(db, activeRow, amount, staff!.id);
+      if ('error' in result) return Response.json({ error: result.error }, { status: 400 });
+      audit = { tournamentId: current.id, action: 'bubblePropose', summary: `Abriu votação para salvar o ${result.place}º colocado com ${brl(amount)}` };
+    } else if (action === 'bubbleCancel') {
+      if (!(await cancelProposal(db, current.id))) return Response.json({ error: 'Não há votação aberta.' }, { status: 400 });
+      audit = { tournamentId: current.id, action: 'bubbleCancel', summary: 'Cancelou a votação da bolha' };
     } else if (action === 'saveChips') {
       // Stack inicial e fichas do add-on do torneio (aba Configuração → Fichas).
       const values = { starting_stack: chipCount(body.startingStack), addon_chips: chipCount(body.addonChips) };

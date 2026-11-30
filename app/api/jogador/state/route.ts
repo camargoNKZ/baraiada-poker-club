@@ -1,3 +1,4 @@
+import { proposalView } from '@/lib/bubble';
 import { getPlayerProfile } from '@/lib/player-auth';
 import { getSupabase } from '@/lib/supabase-server';
 import { latestClaim, playerPrizes } from '@/lib/player-money';
@@ -83,6 +84,7 @@ export async function GET() {
       pool,
       paymentClaim: await latestClaim(db, player?.id ?? null),
       prizes: await playerPrizes(db, profile.id),
+      bubble: tournamentRow && player ? await proposalView(db, Number(tournamentRow.id), Number(player.id)) : null,
     });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Erro ao carregar dados.' }, { status: 500 });
