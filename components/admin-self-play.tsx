@@ -87,6 +87,11 @@ export function AdminSelfPlay() {
 
   if (!state) return <div className="panel grid min-h-[240px] place-items-center rounded-[22px] border border-white/8"><LoaderCircle className="size-6 animate-spin text-[#d7b66a]" /></div>;
 
+  // Quantas fichas cada compra dá (stack inicial para entrada/reentrada; fichas do add-on).
+  const stackChips = state?.tournament?.startingStack ?? 0;
+  const addonChipsValue = state?.tournament?.addonChips ?? 0;
+  const fichasFor = (n: number) => stackChips ? ` · ${(stackChips * n).toLocaleString('pt-BR')} fichas` : '';
+  const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
   return (
     <section className="mx-auto max-w-2xl">
       {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
@@ -116,7 +121,7 @@ export function AdminSelfPlay() {
 
             {state.player && (
               <div className="mt-5 grid grid-cols-3 gap-3">
-                {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries}E · ${state.player.reentries}R · ${state.player.addons}A`]].map(([label, value]) => (
+                {[['Status', state.player.status === 'active' ? 'Em jogo' : state.player.status === 'eliminated' ? 'Eliminado' : 'Aguardando entrada'], ['Mesa', state.player.tableNo || '—'], ['Lançamentos', `${state.player.entries} ${state.player.entries === 1 ? 'entrada' : 'entradas'} · ${state.player.reentries} ${state.player.reentries === 1 ? 'reentrada' : 'reentradas'} · ${state.player.addons} add-on`]].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-white/8 bg-black/10 p-3"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#6f887f]">{label}</p><p className="mt-1 text-sm font-semibold text-[#e7ece9]">{value}</p></div>
                 ))}
               </div>
@@ -125,19 +130,19 @@ export function AdminSelfPlay() {
             <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
               {!state.player || state.player.entries < 1 ? (
                 state.tournament.entryOpen && <>
-                  <Button disabled={busy} onClick={() => launch('entry', 1)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada ({money(state.tournament.entryValue)})</Button>
-                  <Button disabled={busy} onClick={() => launch('entry', 2)} className="h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))})</Button>
+                  <Button disabled={busy} onClick={() => launch('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
+                  <Button disabled={busy} onClick={() => launch('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>
                 </>
               ) : (
                 <>
                   {/* Cada botão só aparece enquanto a ação está disponível. */}
                   {state.tournament.rebuyOpen && (state.player?.addons ?? 0) < 1 && <>
-                    <Button disabled={busy} onClick={() => launch('reentry', 1)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada ({money(state.tournament.reentryValue)})</Button>
-                    <Button disabled={busy} onClick={() => launch('reentry', 2)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada dupla ({money(state.tournament.reentryValue * 2)})</Button>
+                    <Button disabled={busy} onClick={() => launch('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada ({money(state.tournament.reentryValue)}{fichasFor(1)})</Button>
+                    <Button disabled={busy} onClick={() => launch('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada dupla ({money(state.tournament.reentryValue * 2)}{fichasFor(2)})</Button>
                   </>}
                   {/* Sem resposta ainda, o add-on é oferecido pela pergunta do intervalo; depois do "não", o botão permite mudar de ideia. */}
                   {state.tournament.addonOpen && (state.player?.addons ?? 0) < 1 && state.player?.addonDeclined && (
-                    <Button disabled={busy} onClick={() => launch('addon', 1)} variant="outline" className="h-10 border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> Add-on ({money(state.tournament.addonValue)})</Button>
+                    <Button disabled={busy} onClick={() => launch('addon', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> Add-on ({money(state.tournament.addonValue)}{addonFichas()})</Button>
                   )}
                   {state.tournament.eliminationOpen && state.player?.status === 'active' && (
                     <Button disabled={busy} onClick={() => setEliminating(true)} variant="outline" className="h-10 border-[#d88383]/30 bg-[#d88383]/8 px-4 text-[#e5a0a0] hover:bg-[#d88383]/15"><Flag className="size-4" /> Reportar eliminação</Button>
