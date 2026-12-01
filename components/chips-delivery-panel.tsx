@@ -10,9 +10,9 @@ const ago = (ms: number) => { const m = Math.max(0, Math.round((Date.now() - ms)
 const LABEL: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in' };
 
 // Fichas que cada compra dá, pela configuração do torneio (entrada = stack; reentrada = stack da reentrada).
-export function chipsFor(tx: Pick<FinancialTransaction, 'kind' | 'quantity'>, t: Tournament) {
+export function chipsFor(tx: Pick<FinancialTransaction, 'kind' | 'quantity' | 'timeChip'>, t: Tournament) {
   const qty = Math.max(1, tx.quantity || 1);
-  if (tx.kind === 'entry') return (t.startingStack ?? 0) * qty;
+  if (tx.kind === 'entry') return (t.startingStack ?? 0) * qty + (tx.timeChip ?? 0);
   if (tx.kind === 'reentry') return (t.reentryChips || t.startingStack || 0) * qty;
   if (tx.kind === 'addon') return (t.addonChips ?? 0) * qty;
   if (tx.kind === 'bonus') return t.bonusChips ?? 0;
@@ -55,7 +55,7 @@ export function ChipsDeliveryPanel({ tournament, players, transactions, saving, 
       <div className="divide-y divide-white/6">
         {groups.map((g) => {
           const built = buildStack(g.chips, chips);
-          const labels = g.items.map((t) => `${LABEL[t.kind] ?? t.kind}${t.quantity > 1 ? ' dupla' : ''}`).join(' + ');
+          const labels = g.items.map((t) => `${LABEL[t.kind] ?? t.kind}${t.quantity > 1 ? ' dupla' : ''}${t.timeChip ? ` (+${fmt(t.timeChip)} time chip)` : ''}`).join(' + ');
           return <div key={g.playerId} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:px-6">
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold text-white">{nick(g.playerId)} <span className="ml-1 text-sm font-normal text-[#c7ae7e]">{labels} · {ago(g.createdAt)}</span></p>
