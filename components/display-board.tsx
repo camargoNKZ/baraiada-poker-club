@@ -167,7 +167,8 @@ export function DisplayBoard() {
           </div>
         </div>
       )}
-      {state.tournament.raffleWinner && state.tournament.raffleAt && now + serverOffset - state.tournament.raffleAt < 3 * 60 * 1000 && (
+      {/* Resultado do sorteio fica no topo só durante o intervalo; quando o jogo volta, some. */}
+      {isBreak && state.tournament.raffleWinner && state.tournament.raffleAt && now + serverOffset - state.tournament.raffleAt < 60 * 60 * 1000 && (
         <div role="status" className="mx-auto mb-5 max-w-[1700px] rounded-[24px] border-2 border-[#65d19e]/60 bg-[linear-gradient(135deg,rgb(101_209_158/22%),rgb(101_209_158/6%))] p-6 text-center shadow-[0_0_40px_rgb(101_209_158/20%)]">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8fdcb5]">🎁 Sorteio{state.tournament.raffleItem ? `: ${state.tournament.raffleItem}` : ' do brinde'}</p>
           <p className="mt-2 font-heading text-4xl font-bold text-[#f7edcf] lg:text-6xl">{state.tournament.raffleWinner}</p>
