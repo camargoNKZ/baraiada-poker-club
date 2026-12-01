@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { BubbleSaveCard } from '@/components/bubble-save-card';
 import { ChipsPanel } from '@/components/chips-panel';
 import { ChipsDeliveryPanel } from '@/components/chips-delivery-panel';
+import { QuickEliminate } from '@/components/quick-eliminate';
 import { RaffleCard } from '@/components/raffle-card';
 import { NextTournamentSetup } from '@/components/next-tournament-setup';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
@@ -212,6 +213,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       {tab === 'live' || !can.admin ? <>
       <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} /></div>
       {/* Sorteio do brinde entre quem comprou o bônus buy-in. */}
+      {can.floor && <QuickEliminate players={state.players} saving={saving} onEliminate={(playerId, reactivate) => mutate({ action: 'eliminate', playerId, active: reactivate })} />}
       {can.admin && (state.tournament.bonusValue ?? 0) > 0 && <RaffleCard participants={state.players.filter((p) => (p.bonusBuys ?? 0) > 0).map((p) => p.nickname || p.name)} results={state.tournament.raffleResults ?? []} saving={saving} onDraw={(item, allowRepeat) => mutate({ action: 'raffle', item, allowRepeat })} onRemove={(index) => mutate({ action: 'raffleRemove', index })} />}
       {/* Decisão da bolha: "salvar" o próximo colocado com um valor fixo (costume do home game). */}
       {can.admin && bubbleDecision && <BubbleSaveCard place={awards.length + 1} players={activePlayers} paid={awards.length} suggestion={state.tournament.entryValue} saves={bubbleSavesOf(state.tournament)} proposal={state.bubble} saving={saving} onPropose={(amount) => mutate({ action: 'bubblePropose', amount })} onCancel={() => mutate({ action: 'bubbleCancel' })} onUndo={() => mutate({ action: 'removeBubbleSave' })} />}
