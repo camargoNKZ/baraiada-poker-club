@@ -33,6 +33,6 @@ export function useTournamentState(pollMs = 0) {
 
   useEffect(() => { void refresh(); }, [refresh]);
   // Atualiza na hora quando algo muda; a busca periódica fica só como reserva.
-  useLiveRefresh(refresh, Math.max(pollMs, 30000));
+  useLiveRefresh(refresh, Math.max(pollMs, 15000));
   return { state, error, saving, refresh, mutate, serverOffset };
 }

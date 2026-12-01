@@ -4,6 +4,12 @@ export const LIVE_CHANNEL = 'baraiada-tournament';
 export const LIVE_EVENT = 'changed';
 
 export async function notifyTournamentChange() {
+  // 1º caminho: o banco envia o broadcast (realtime.send). Se falhar, usa a API REST do Realtime.
+  try {
+    const { getSupabase } = await import('@/lib/supabase-server');
+    const sent = await getSupabase().rpc('notify_live');
+    if (!sent.error) return;
+  } catch { /* segue para a API REST */ }
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return;
