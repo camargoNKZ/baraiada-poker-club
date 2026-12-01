@@ -32,6 +32,12 @@ export function ChipsDeliveryPanel({ tournament, players, transactions, saving, 
   const nick = (id: number) => { const p = byId.get(id); return p ? (p.nickname || p.name) : '—'; };
   const purchases = transactions.filter((t) => !t.voidedAt && t.kind !== 'payment').map((t) => ({ ...t, chips: chipsFor(t, tournament) }));
   const pending = purchases.filter((t) => !t.chipsDeliveredAt).sort((a, b) => a.createdAt - b.createdAt);
+  // Compras ainda não entregues do mesmo jogador viram um único pedido (soma das fichas).
+  const groups = Array.from(pending.reduce((map, t) => {
+    const g = map.get(t.playerId) ?? { playerId: t.playerId, items: [] as typeof pending, chips: 0, createdAt: t.createdAt };
+    g.items.push(t); g.chips += t.chips; return map.set(t.playerId, g);
+  }, new Map<number, { playerId: number; items: typeof pending; chips: number; createdAt: number }>()).values());
+  const deliverGroup = async (ids: number[]) => { for (const id of ids) { if (!(await onDeliver(id, true))) break; } };
   const done = purchases.filter((t) => t.chipsDeliveredAt).sort((a, b) => (b.chipsDeliveredAt ?? 0) - (a.chipsDeliveredAt ?? 0));
   const summary = Array.from(purchases.reduce((map, t) => {
     const row = map.get(t.playerId) ?? { playerId: t.playerId, bought: 0, delivered: 0 };
@@ -43,19 +49,20 @@ export function ChipsDeliveryPanel({ tournament, players, transactions, saving, 
   return (
     <section className="panel mb-4 rounded-[22px] border border-[#d7b66a]/25">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 p-5 sm:p-6">
-        <div><div className="flex items-center gap-2"><Coins className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Entrega de fichas {pending.length > 0 && <span className="ml-1 text-[#e3c578]">({pending.length})</span>}</h2></div><p className="mt-1 text-xs text-[#718a81]">Cada compra aprovada aparece aqui até as fichas serem entregues ao jogador.</p></div>
+        <div><div className="flex items-center gap-2"><Coins className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Entrega de fichas {groups.length > 0 && <span className="ml-1 text-[#e3c578]">({groups.length})</span>}</h2></div><p className="mt-1 text-xs text-[#718a81]">Cada compra aprovada aparece aqui até as fichas serem entregues ao jogador.</p></div>
         {missingConfig && <p className="text-xs text-[#e5a0a0]">Defina o stack em Configuração → Fichas para calcular as fichas.</p>}
       </div>
       <div className="divide-y divide-white/6">
-        {pending.map((t) => {
-          const built = buildStack(t.chips, chips);
-          return <div key={t.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:px-6">
+        {groups.map((g) => {
+          const built = buildStack(g.chips, chips);
+          const labels = g.items.map((t) => `${LABEL[t.kind] ?? t.kind}${t.quantity > 1 ? ' dupla' : ''}`).join(' + ');
+          return <div key={g.playerId} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:px-6">
             <div className="min-w-0 flex-1">
-              <p className="text-base font-semibold text-white">{nick(t.playerId)} <span className="ml-1 text-sm font-normal text-[#c7ae7e]">{LABEL[t.kind] ?? t.kind}{t.quantity > 1 ? ' dupla' : ''} · {ago(t.createdAt)}</span></p>
-              <p className="mt-0.5 font-mono text-lg font-bold text-[#e3c578]">{t.chips ? `${fmt(t.chips)} fichas` : '— fichas'}</p>
+              <p className="text-base font-semibold text-white">{nick(g.playerId)} <span className="ml-1 text-sm font-normal text-[#c7ae7e]">{labels} · {ago(g.createdAt)}</span></p>
+              <p className="mt-0.5 font-mono text-lg font-bold text-[#e3c578]">{g.chips ? `${fmt(g.chips)} fichas` : '— fichas'}</p>
               {built.chips.length > 0 && <p className="mt-0.5 text-xs text-[#8da79e]">{built.chips.map((c) => `${c.count} × ${fmt(c.value)}`).join(' · ')}</p>}
             </div>
-            <button type="button" disabled={saving} onClick={() => void onDeliver(t.id, true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#65d19e] px-5 text-sm font-bold text-[#062b16] hover:bg-[#7fe0b0] disabled:opacity-50"><Check className="size-4" /> Entregue</button>
+            <button type="button" disabled={saving} onClick={() => void deliverGroup(g.items.map((t) => t.id))} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#65d19e] px-5 text-sm font-bold text-[#062b16] hover:bg-[#7fe0b0] disabled:opacity-50"><Check className="size-4" /> Entregue</button>
           </div>;
         })}
         {!pending.length && <p className="px-6 py-6 text-center text-sm text-[#60786f]">Nenhuma ficha pendente de entrega.</p>}
