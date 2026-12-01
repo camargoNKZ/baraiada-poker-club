@@ -32,8 +32,18 @@ export function announcementText(t: Announce, origin: string) {
   ].filter((line, i, all) => line || (all[i - 1] && i > 0)).join('\n');
 }
 
-export function resultText(t: { name: string; finishedAt: number | null }, results: { position: number; playerName: string; prize: number }[], origin: string) {
+type ResultExtras = { raffle?: { item: string; winner: string }[]; topSpender?: { names: string[]; chips: number } | null; ranking?: { playerName: string; points: number }[]; rankingYear?: number; prizePool?: number; players?: number };
+
+// Resumo pós-torneio: pódio e prêmios, sorteio, maior investimento e top 5 do ranking do ano.
+export function resultText(t: { name: string; finishedAt: number | null }, results: { position: number; playerName: string; prize: number }[], origin: string, extras: ResultExtras = {}) {
   const date = t.finishedAt ? ` (${new Date(t.finishedAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })})` : '';
   const podium = results.filter((r) => r.prize > 0 || r.position <= 3).map((r) => `${medal(r.position)} ${r.playerName}${r.prize ? ` — ${brl(r.prize)}` : ''}`);
-  return ['♠️ *Baraiada Poker Club*', `🏆 Resultado: *${t.name}*${date}`, '', ...podium, '', 'Parabéns aos premiados!', `Ranking: ${origin}/ranking`].join('\n');
+  const lines = ['♠️ *Baraiada Poker Club*', `🏆 Resultado: *${t.name}*${date}`];
+  if (extras.prizePool) lines.push(`💰 Premiação: ${brl(extras.prizePool)}${extras.players ? ` · ${extras.players} jogadores` : ''}`);
+  lines.push('', ...podium);
+  if (extras.topSpender?.names.length) lines.push('', `💎 Maior investimento: ${extras.topSpender.names.join(', ')} (+${extras.topSpender.chips.toLocaleString('pt-BR')} fichas)`);
+  if (extras.raffle?.length) lines.push('', '🎁 *Sorteio*', ...extras.raffle.map((r) => `• ${r.item}: ${r.winner}`));
+  if (extras.ranking?.length) lines.push('', `📊 *Ranking ${extras.rankingYear ?? ''}*`, ...extras.ranking.map((r, i) => `${i + 1}º ${r.playerName} — ${r.points} pts`));
+  lines.push('', 'Parabéns aos premiados e obrigado a todos!', `Ranking completo: ${origin}/ranking`);
+  return lines.join('\n');
 }
