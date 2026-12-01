@@ -156,7 +156,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                 ) : (
                   <div className="mt-5">
                     <p className="mb-3 text-xs text-[#789087]">{state.tournament.entryOpen ? 'Você ainda não está no torneio. Solicite sua entrada para se inscrever.' : 'Você não está inscrito neste torneio.'}</p>
-                    {state.tournament.entryOpen && bonusOffered && <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só pode ser comprado uma vez.</span></span></label>}{state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
+                    {state.tournament.entryOpen && bonusOffered && <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só junto com a entrada, uma única vez.</span></span></label>}{state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
                       <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
                       {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>}
                     </div>}
@@ -171,7 +171,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
                     {state.player.entries < 1 ? (<>
-                      {state.tournament.entryOpen && bonusOffered && !pendingKinds.has('entry') && <label className="flex w-full cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só pode ser comprado uma vez.</span></span></label>}
+                      {state.tournament.entryOpen && bonusOffered && !pendingKinds.has('entry') && <label className="flex w-full cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só junto com a entrada, uma única vez.</span></span></label>}
                       {pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
                       : state.tournament.entryOpen && <>
                         <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
@@ -181,10 +181,10 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     ) : (
                       <>
                         {/* Cada botão só aparece enquanto a ação está disponível. */}
-                        {bonusOffered && (bonusBought || bonusPending || (state.tournament.entryOpen && state.player.addons < 1)) && (
+                        {bonusOffered && (bonusBought || bonusPending) && (
                           <label className={`flex w-full items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf] ${bonusBought || bonusPending ? '' : 'cursor-pointer'}`}>
                             <input type="checkbox" checked={bonusBought || bonusPending} disabled={sending || bonusBought || bonusPending} onChange={(e) => { if (e.target.checked && confirm(`Comprar o ${bonusLabel}? Só pode ser comprado uma vez.`)) void sendRequest('bonus'); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
-                            <span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">{bonusBought ? '✓ Bônus adquirido · você está no sorteio.' : bonusPending ? 'Pedido enviado, aguardando aprovação.' : 'Opcional · só pode ser comprado uma vez.'}</span></span>
+                            <span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">{bonusBought ? '✓ Bônus adquirido · você está no sorteio.' : bonusPending ? 'Pedido enviado, aguardando aprovação.' : ''}</span></span>
                           </label>
                         )}
                         {/* O add-on é a última compra: depois de pedido ou feito, some a reentrada. */}
