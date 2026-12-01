@@ -213,6 +213,20 @@ export async function POST(request: Request) {
       const dup = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', admin.id).eq('kind', kind).eq('status', 'pending').limit(1).maybeSingle();
       if (dup.data) return Response.json({ error: 'Você já tem uma solicitação desse tipo aguardando aprovação.' }, { status: 400 });
       const withBonus = kind === 'entry' && Boolean(body.withBonus) && Number(tournament.bonus_value) > 0;
+      // Administrador master (organização do torneio): autoaprovação, lança direto sem passar pelo Financeiro.
+      if (admin.isMaster) {
+        const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value };
+        const amount = amountMap[kind];
+        const discount = (await isSupportProfile(db, admin.id)) ? supportDiscountFor(kind, String(tournament.type), amount) : 0;
+        const launched = await db.rpc('record_purchase', { p_tournament_id: tournament.id, p_player_id: player.id, p_kind: kind, p_quantity: quantity, p_unit_amount: amount, p_total_amount: Math.max(0, amount * quantity - discount), p_note: discount > 0 ? 'Desconto de apoio/dealer aplicado' : '' });
+        throwIfError(launched.error);
+        if (withBonus) {
+          const bonus = await db.rpc('record_purchase', { p_tournament_id: tournament.id, p_player_id: player.id, p_kind: 'bonus', p_quantity: 1, p_unit_amount: tournament.bonus_value, p_total_amount: tournament.bonus_value, p_note: 'Bônus buy-in (marcado na inscrição)' });
+          throwIfError(bonus.error);
+        }
+        await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'selfLaunch', summary: `Lançou para si ${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 ? ' dupla' : ''}${withBonus ? ' + bônus' : ''}` });
+        await notifyTournamentChange(); return Response.json({ needsProfile: false, ...(await buildSelfState(db, admin)) });
+      }
       const inserted = await db.from('player_requests').insert({ tournament_id: tournament.id, profile_id: admin.id, player_id: player.id, kind, quantity: kind === 'addon' || kind === 'bonus' ? 1 : quantity, with_bonus: withBonus, note: '', status: 'pending', requested_at: Date.now() });
       if (inserted.error) throw inserted.error;
       await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'createRequest', summary: `Pediu ${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 && kind !== 'addon' && kind !== 'bonus' ? ' dupla' : ''}${withBonus ? ' + bônus' : ''} (equipe, aguardando o Financeiro)` });

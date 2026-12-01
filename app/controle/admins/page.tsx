@@ -25,6 +25,10 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
     const selected = torneio === 'todos' ? 'todos' : String(Number(torneio) || (tournaments.find((t) => t.status === 'active') ?? tournaments[0])?.id || 'todos');
     let query = db.from('audit_log').select('id, tournament_id, actor_name, action, summary, created_at').order('created_at', { ascending: false }).limit(1000);
     if (selected !== 'todos') query = query.eq('tournament_id', Number(selected));
+    // Ações do administrador master (organização do torneio) não aparecem aqui.
+    const masters = await db.from('admin_profiles').select('user_id').eq('is_master', true);
+    const masterIds = (masters.data ?? []).map((m) => m.user_id as string);
+    if (masterIds.length) query = query.or(`actor_id.is.null,actor_id.not.in.(${masterIds.join(',')})`);
     const { data } = await query;
     return <main className="min-h-screen bg-background text-foreground"><SiteHeader adminEmail={admin.email} permissions={admin.can} canPreview={admin.isAdmin} />{tabs}<AuditLogView entries={(data ?? []) as AuditEntry[]} tournaments={tournaments} selected={selected} /></main>;
   }

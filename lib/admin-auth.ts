@@ -13,7 +13,7 @@ export type Permissions = {
 
 export type StaffUser = {
   id: string; email: string; name: string; nickname: string; phone: string;
-  isAdmin: boolean; tournamentRole: TournamentRole | null; can: Permissions;
+  isAdmin: boolean; isMaster: boolean; tournamentRole: TournamentRole | null; can: Permissions;
 };
 
 export function permissionsFor(isAdmin: boolean, tournamentRole: TournamentRole | null): Permissions {
@@ -33,7 +33,7 @@ export async function getAdminUser(): Promise<StaffUser | null> {
   if (!user) return null;
   const db = getSupabase();
   const [adminResult, profileResult, tournamentResult] = await Promise.all([
-    db.from('admin_profiles').select('email, name, nickname, phone').eq('user_id', user.id).maybeSingle(),
+    db.from('admin_profiles').select('email, name, nickname, phone, is_master').eq('user_id', user.id).maybeSingle(),
     db.from('player_profiles').select('email, name, nickname, phone').eq('user_id', user.id).maybeSingle(),
     db.from('tournaments').select('id').eq('status', 'active').maybeSingle(),
   ]);
@@ -52,6 +52,7 @@ export async function getAdminUser(): Promise<StaffUser | null> {
     nickname: (data?.nickname as string) ?? '',
     phone: (data?.phone as string) ?? '',
     isAdmin,
+    isMaster: Boolean(adminResult.data?.is_master),
     tournamentRole,
     can: permissionsFor(isAdmin, tournamentRole),
   };
