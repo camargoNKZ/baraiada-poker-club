@@ -207,7 +207,7 @@ export async function POST(request: Request) {
       if (kind === 'addon' && Number(player.addons) >= 1) return Response.json({ error: 'Você já lançou o add-on deste torneio.' }, { status: 400 });
       if (Number(player.addons) >= 1) return Response.json({ error: 'Você já fez o add-on: não há mais compras neste torneio.' }, { status: 400 });
       if ((kind === 'reentry' || kind === 'addon' || kind === 'bonus') && Number(player.entries) < 1) return Response.json({ error: 'Sua entrada precisa ser aprovada antes.' }, { status: 400 });
-      if (kind === 'bonus' && (!(Number(tournament.bonus_value) > 0) || Number(player.bonus_buys ?? 0) >= 1)) return Response.json({ error: 'Bônus indisponível ou já comprado.' }, { status: 400 });
+      if (kind === 'bonus') return Response.json({ error: 'O bônus buy-in só pode ser comprado junto com a entrada (marque o checkbox ao pedir a entrada).' }, { status: 400 });
       const typeBlocked = buyinBlockedReason(tournament.type, tournament.max_buyins, kind, quantity, Number(player.entries), Number(player.reentries));
       if (typeBlocked) return Response.json({ error: typeBlocked }, { status: 400 });
       const dup = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', admin.id).eq('kind', kind).eq('status', 'pending').limit(1).maybeSingle();

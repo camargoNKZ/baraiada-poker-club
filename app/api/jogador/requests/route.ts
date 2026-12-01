@@ -46,11 +46,7 @@ export async function POST(request: Request) {
       if ((kind === 'reentry' || kind === 'addon') && Number(player.entries) < 1) return Response.json({ error: 'Sua entrada ainda precisa ser aprovada antes de reentradas ou add-ons.' }, { status: 400 });
       if (kind === 'addon' && Number(player.addons) >= 1) return Response.json({ error: 'Você já lançou o add-on deste torneio.' }, { status: 400 });
       if (kind === 'bonus') {
-        const pendingEntryBonus = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', profile.id).eq('status', 'pending').eq('with_bonus', true).limit(1).maybeSingle();
-        if (pendingEntryBonus.data) return Response.json({ error: 'Seu bônus já foi pedido junto com a entrada.' }, { status: 400 });
-        if (!(Number(tournament.bonus_value) > 0)) return Response.json({ error: 'Este torneio não tem bônus buy-in.' }, { status: 400 });
-        if (Number(player.entries) < 1) return Response.json({ error: 'Sua entrada precisa ser aprovada antes do bônus.' }, { status: 400 });
-        if (Number(player.bonus_buys ?? 0) >= 1) return Response.json({ error: 'Você já comprou o bônus buy-in.' }, { status: 400 });
+        return Response.json({ error: 'O bônus buy-in só pode ser comprado junto com a entrada (marque o checkbox ao pedir a entrada).' }, { status: 400 });
       }
     }
 
