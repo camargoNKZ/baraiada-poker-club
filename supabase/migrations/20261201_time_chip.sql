@@ -53,7 +53,7 @@ begin
     update public.player_requests
        set status = 'approved', resolved_at = v_now, resolved_by = p_resolved_by
      where id = p_request_id and status = 'pending'
-    returning created_at into v_ref;
+    returning requested_at into v_ref;
     if not found then
       raise exception 'Solicitação não encontrada ou já resolvida.' using errcode = 'P0001';
     end if;
