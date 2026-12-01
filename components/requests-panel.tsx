@@ -9,7 +9,7 @@ type PlayerRequest = { id: number; kind: string; quantity: number; note: string;
 
 // "Entrada dupla" / "Reentrada dupla" quando o pedido é de 2.
 const requestLabel = (kind: string, quantity: number) => `${kindLabel[kind] ?? kind}${quantity > 1 ? (kind === 'entry' || kind === 'reentry' ? ' dupla' : ` ×${quantity}`) : ''}`;
-const kindLabel: Record<string, string> = { register: 'Inscrição no torneio', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on' };
+const kindLabel: Record<string, string> = { register: 'Inscrição no torneio', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in' };
 const statusLabel: Record<string, { label: string; className: string }> = {
   pending: { label: 'Pendente', className: 'bg-[#e3c578]/15 text-[#e3c578]' },
   approved: { label: 'Aprovado', className: 'bg-[#65d19e]/15 text-[#65d19e]' },

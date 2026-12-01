@@ -21,7 +21,7 @@ export async function PUT(request: Request) {
     const staff = await getAdminUser();
     if (!staff) return Response.json({ error: 'Acesso não autorizado.' }, { status: 401 });
     if (!staff.can.admin) return Response.json({ error: FORBIDDEN_MESSAGE }, { status: 403 });
-    const body = await request.json() as { blindLevels?: unknown; startingStack?: unknown; addonChips?: unknown };
+    const body = await request.json() as { blindLevels?: unknown; startingStack?: unknown; addonChips?: unknown; reentryChips?: unknown; bonusChips?: unknown };
     const db = getSupabase();
     const current = await loadNextSetup(db);
     const count = (value: unknown, fallback: number | null) => { if (value === undefined) return fallback; const n = Math.round(Number(value)); return n > 0 && n <= 100_000_000 ? n : null; };
@@ -29,6 +29,8 @@ export async function PUT(request: Request) {
       blindLevels: body.blindLevels === undefined ? current.blindLevels : sanitizeStructure(body.blindLevels),
       startingStack: count(body.startingStack, current.startingStack),
       addonChips: count(body.addonChips, current.addonChips),
+      reentryChips: count(body.reentryChips, current.reentryChips),
+      bonusChips: count(body.bonusChips, current.bonusChips),
     };
     if (body.blindLevels !== undefined && !next.blindLevels.some((l) => l.kind === 'level')) return Response.json({ error: 'A estrutura precisa ter pelo menos um nível.' }, { status: 400 });
     const saved = await db.from('club_settings').upsert({ key: 'next_tournament', value: next, updated_at: Date.now(), updated_by: staff.email }, { onConflict: 'key' });

@@ -31,7 +31,7 @@ export function NextTournamentSetup({ entryValue, addonValue }: { entryValue: nu
     <section className="mt-6 text-left">
       <div className="mb-4"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#d7b66a]">Preparação do próximo torneio</p><p className="mt-1 text-sm text-[#789087]">Monte a estrutura de blinds e as fichas antes de começar. O novo torneio já nasce com o que estiver salvo aqui.</p></div>
       {error && <p className="mb-3 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</p>}
-      <ChipsPanel key={`${setup.startingStack}-${setup.addonChips}`} entryValue={entryValue} addonValue={addonValue} startingStack={setup.startingStack} addonChips={setup.addonChips} saving={saving} onSave={(values) => save(values)} />
+      <ChipsPanel key={`${setup.startingStack}-${setup.addonChips}-${setup.reentryChips}-${setup.bonusChips}`} entryValue={entryValue} addonValue={addonValue} startingStack={setup.startingStack} addonChips={setup.addonChips} reentryChips={setup.reentryChips} bonusChips={setup.bonusChips} saving={saving} onSave={(values) => save(values)} />
       <BlindStructureEditor key={JSON.stringify(setup.blindLevels)} levels={setup.blindLevels} currentIndex={-1} saving={saving} startingStack={setup.startingStack} onSave={(levels) => save({ blindLevels: levels })} />
     </section>
   );

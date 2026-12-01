@@ -71,6 +71,17 @@ export async function notifyLevelChange(db: Db) {
   }
   const row = t.data as Record<string, unknown>;
   const clock = clockFromRow(row);
+  // Lembrete 1 hora antes do horário marcado (uma vez), para todos com avisos ligados.
+  const startsAt = Number(row.starts_at ?? 0);
+  if (startsAt && !row.start_reminded && !row.timer_started_at && Date.now() >= startsAt - 60 * 60 * 1000 && Date.now() < startsAt + 60 * 60 * 1000) {
+    const claimed = await db.from('tournaments').update({ start_reminded: true }).eq('id', row.id as number).eq('start_reminded', false).select('id');
+    if (claimed.data?.length) {
+      const people = await db.from('push_subscriptions').select('user_id').not('user_id', 'is', null);
+      const time = new Date(startsAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      const sent = await notifyUsers(db, (people.data ?? []).map((p) => p.user_id as string), { title: `♠️ ${row.name} começa às ${time}`, body: 'Falta 1 hora! Faça sua inscrição pelo app.', url: '/jogador', tag: 'baraiada-inicio' });
+      return { sent, reason: 'lembrete de início' };
+    }
+  }
   const notified = row.push_notified_index as number | null;
   if (notified === clock.index) return { sent: 0, reason: 'sem mudança' };
 

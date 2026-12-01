@@ -130,3 +130,9 @@ test('incremento na premiação soma depois do rake', () => {
   assert.equal(netPrizePool(100000, { rakeEnabled: true, rakePercent: 10, prizeBonus: 30000 }), 120000);
   assert.equal(netPrizePool(100000, { rakeEnabled: false, rakePercent: 0, prizeBonus: 0 }), 100000);
 });
+
+test('bônus buy-in entra no prêmio como as outras compras', () => {
+  const t = { entryValue: 2000, reentryValue: 2500, addonValue: 8000, bonusValue: 1500 } as Tournament;
+  const list = [tx({ totalAmount: 2000 }), tx({ id: 2, kind: 'bonus', totalAmount: 1500 }), tx({ id: 3, kind: 'reentry', totalAmount: 2500 })];
+  assert.equal(prizePool(t, [], list), 6000);
+});

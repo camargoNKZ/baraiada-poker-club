@@ -15,14 +15,14 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { money } from '@/lib/tournament';
 import type { PlayerProfile } from '@/lib/player-auth';
 
-type Tournament = { id: number; startingStack?: number | null; addonChips?: number | null; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
-type PlayerRow = { id: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
+type Tournament = { id: number; reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; startsAt?: number | null; startingStack?: number | null; addonChips?: number | null; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
+type PlayerRow = { id: number; bonusBuys?: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
 type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
 type ExtractItem = { id: number; kind: string; quantity: number; totalAmount: number; createdAt: number };
 type JogadorState = { profile: PlayerProfile; roleLabel: string; tournament: Tournament | null; player: PlayerRow | null; requests: PlayerRequest[]; accounting: Accounting; extract: ExtractItem[]; pool: number; paymentClaim: ClaimStatus; prizes: PrizeItem[]; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
-const kindLabel: Record<string, string> = { register: 'Inscrição', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on' };
+const kindLabel: Record<string, string> = { register: 'Inscrição', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in' };
 const requestLabel = (kind: string, quantity: number) => `${kindLabel[kind] ?? kind}${quantity > 1 && (kind === 'entry' || kind === 'reentry') ? ' dupla' : ''}`;
 const statusLabel: Record<string, { label: string; className: string }> = {
   pending: { label: 'Aguardando aprovação', className: 'bg-[#e3c578]/15 text-[#e3c578]' },
@@ -84,6 +84,8 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const stackChips = state?.tournament?.startingStack ?? 0;
   const addonChipsValue = state?.tournament?.addonChips ?? 0;
   const fichasFor = (n: number) => stackChips ? ` · ${(stackChips * n).toLocaleString('pt-BR')} fichas` : '';
+  const rebuyChips = state?.tournament?.reentryChips || stackChips;
+  const rebuyFichas = (n: number) => rebuyChips ? ` · ${(rebuyChips * n).toLocaleString('pt-BR')} fichas` : '';
   const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
   const askAddon = Boolean(state.tournament && state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }));
   // Quantas compras (entrada + reentradas) ainda cabem pelo tipo do torneio; null = sem limite.
@@ -174,10 +176,14 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                         {state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
                           ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Reentrada solicitada, aguardando aprovação.</span>
                           : <>
-                            <Button disabled={sending} onClick={() => sendRequest('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)}{fichasFor(1)})</Button>
-                            {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{fichasFor(2)})</Button>}
+                            <Button disabled={sending} onClick={() => sendRequest('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)}{rebuyFichas(1)})</Button>
+                            {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{rebuyFichas(2)})</Button>}
                             {buyinsLeft !== null && <span className="flex items-center text-xs text-[#8da79e]">Restam {buyinsLeft} {buyinsLeft === 1 ? 'reentrada' : 'reentradas'} ({state.tournament.maxBuyins} no total com a entrada)</span>}
                           </>)}
+                        {/* Bônus buy-in: compra opcional, uma por jogador, enquanto as entradas estão abertas. */}
+                        {(state.tournament.bonusValue ?? 0) > 0 && state.tournament.entryOpen && (state.player.bonusBuys ?? 0) < 1 && state.player.addons < 1 && (pendingKinds.has('bonus')
+                          ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Bônus solicitado, aguardando aprovação.</span>
+                          : <Button disabled={sending} onClick={() => sendRequest('bonus')} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#e3c578] px-4 font-bold text-[#171008] hover:bg-[#f0d48a]"><Sparkles className="size-4" /> Bônus buy-in ({money(state.tournament.bonusValue ?? 0)}{state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''}{' · concorre ao sorteio'})</Button>)}
                         {!askAddon && state.tournament.addonOpen && state.player.addons < 1 && (
                           <Button disabled={sending || pendingKinds.has('addon')} onClick={() => sendRequest('addon')} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> {pendingKinds.has('addon') ? 'Add-on solicitado' : `Solicitar add-on (${money(state.tournament.addonValue)}${addonFichas()})`}</Button>
                         )}

@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       if (playerResult.error) throw playerResult.error;
       const player = playerResult.data;
       if (!player) return Response.json({ error: 'Jogador da solicitação não encontrado.' }, { status: 400 });
-      const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value };
+      const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value, bonus: tournament.bonus_value ?? 0 };
       const amount = amountMap[req.kind];
       const isSupport = await isSupportProfile(db, player.profile_id);
       const discount = isSupport ? supportDiscountFor(req.kind, String(tournament.type), amount) : 0;

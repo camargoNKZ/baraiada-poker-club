@@ -15,14 +15,14 @@ type Row = Record<string, any>;
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: clockFromRow(row).pastFirstBreak, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
+  return { id: row.id, name: row.name, type: row.type, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, reentryChips: (row.reentry_chips as number | null) ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: (row.bonus_chips as number | null) ?? null, startsAt: (row.starts_at as number | null) ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: clockFromRow(row).pastFirstBreak, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
 }
 
 function playerFromRow(row: Row) {
-  return { id: Number(row.id), addonDeclined: Boolean(row.addon_declined), status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '' };
+  return { id: Number(row.id), bonusBuys: Number(row.bonus_buys ?? 0), addonDeclined: Boolean(row.addon_declined), status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '' };
 }
 
-const kindLabel: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', payment: 'Pagamento' };
+const kindLabel: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in', payment: 'Pagamento' };
 
 function transactionFromRow(row: Row) {
   return { id: Number(row.id), playerId: Number(row.player_id), kind: row.kind, quantity: row.quantity, unitAmount: row.unit_amount, totalAmount: row.total_amount, paymentMethod: row.payment_method, note: row.note, createdAt: row.created_at, voidedAt: row.voided_at };
@@ -39,7 +39,7 @@ async function ensurePlayerProfile(db: Db, admin: { id: string; name: string; ni
 }
 
 async function buildSelfState(db: Db, admin: { id: string; name: string; nickname: string; phone: string; email: string }) {
-  const tournamentResult = await db.from('tournaments').select('id, name, type, prize_bonus, prize_bonus_note, entry_value, reentry_value, addon_value, payout_places, current_level, blind_levels, timer_started_at, timer_paused_seconds, small_blind, big_blind, ante, level_minutes, rake_enabled, rake_percent, pix_key').eq('status', 'active').maybeSingle();
+  const tournamentResult = await db.from('tournaments').select('id, name, type, prize_bonus, prize_bonus_note, reentry_chips, bonus_value, bonus_chips, starts_at, entry_value, reentry_value, addon_value, payout_places, current_level, blind_levels, timer_started_at, timer_paused_seconds, small_blind, big_blind, ante, level_minutes, rake_enabled, rake_percent, pix_key').eq('status', 'active').maybeSingle();
   if (tournamentResult.error) throw tournamentResult.error;
   const tournamentRow = tournamentResult.data;
   const [isSupport, roleLabel] = await Promise.all([isSupportProfile(db, admin.id), supportRoleLabel(db, admin.id)]);
@@ -50,7 +50,7 @@ async function buildSelfState(db: Db, admin: { id: string; name: string; nicknam
   let pool = 0;
 
   if (tournamentRow) {
-    const playerResult = await db.from('players').select('id, status, entries, reentries, addons, chips, table_no, self_eliminated, farewell_message, addon_declined').eq('tournament_id', tournamentRow.id).eq('profile_id', admin.id).maybeSingle();
+    const playerResult = await db.from('players').select('id, status, entries, reentries, addons, bonus_buys, chips, table_no, self_eliminated, farewell_message, addon_declined').eq('tournament_id', tournamentRow.id).eq('profile_id', admin.id).maybeSingle();
     if (playerResult.error) throw playerResult.error;
     player = playerResult.data ? playerFromRow(playerResult.data) : null;
 
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
     if (action === 'launch') {
       const kind = String(body.kind ?? '');
       const quantity = Math.max(1, Math.min(2, Math.floor(Number(body.quantity) || 1)));
-      if (!['entry', 'reentry', 'addon'].includes(kind)) return Response.json({ error: 'Lançamento inválido.' }, { status: 400 });
+      if (!['entry', 'reentry', 'addon', 'bonus'].includes(kind)) return Response.json({ error: 'Lançamento inválido.' }, { status: 400 });
 
       const tournamentResult = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
       if (tournamentResult.error) throw tournamentResult.error;
@@ -198,7 +198,7 @@ export async function POST(request: Request) {
         player = inserted.data;
       }
 
-      const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value };
+      const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value, bonus: tournament.bonus_value ?? 0 };
       const amount = amountMap[kind];
       const isSupport = await isSupportProfile(db, admin.id);
       const discount = isSupport ? supportDiscountFor(kind, String(tournament.type), amount) : 0;
