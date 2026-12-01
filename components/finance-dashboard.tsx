@@ -1,6 +1,7 @@
 'use client';
 
 import { Banknote, CircleDollarSign, LoaderCircle, ReceiptText } from 'lucide-react';
+import { PendingQueue } from '@/components/pending-queue';
 import { ChipsDeliveryPanel } from '@/components/chips-delivery-panel';
 import { PaymentClaimsPanel } from '@/components/payment-claims-panel';
 import { RequestsPanel } from '@/components/requests-panel';
@@ -27,8 +28,13 @@ export function FinanceDashboard() {
           { label: 'A receber', value: money(pending), icon: CircleDollarSign, color: pending > 0 ? 'text-[#e3c578]' : 'text-[#65d19e]' },
         ].map((c) => <article key={c.label} className="metric-card rounded-[18px] border border-white/8 p-4 sm:p-5"><div className="flex items-start justify-between"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#789087]">{c.label}</p><c.icon className="size-4 text-[#d7b66a]" /></div><p className={`mt-3 text-lg font-semibold sm:text-2xl ${c.color}`}>{c.value}</p></article>)}
       </section>
+      <PendingQueue tournament={state.tournament} players={state.players} transactions={state.transactions} saving={saving} onDeliver={(transactionId, delivered) => mutate({ action: 'deliverChips', transactionId, delivered })} onTopSpender={(playerIds, delivered) => mutate({ action: 'deliverTopSpender', playerIds, delivered })} />
+      {/* Painéis completos (histórico, desfazer, resumo por jogador) ficam recolhidos. */}
+      <details className="group">
+        <summary className="mb-4 cursor-pointer list-none text-sm font-semibold text-[#a48e6a] underline hover:text-[#f0e1b5]">Ver histórico e detalhes (solicitações, pagamentos e fichas)</summary>
       <div id="solicitacoes" className="scroll-mt-[90px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>
       <div id="fichas" className="scroll-mt-[90px]"><ChipsDeliveryPanel tournament={state.tournament} players={state.players} transactions={state.transactions} saving={saving} onDeliver={(transactionId, delivered) => mutate({ action: 'deliverChips', transactionId, delivered })} onTopSpender={(playerIds, delivered) => mutate({ action: 'deliverTopSpender', playerIds, delivered })} /></div>
+      </details>
     </div>
   );
 }
