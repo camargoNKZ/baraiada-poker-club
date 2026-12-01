@@ -239,7 +239,7 @@ export async function POST(request: Request) {
       if (blocked) return Response.json({ error: blocked }, { status: 400 });
       // Ninguém lança compra ou pagamento para si mesmo: a equipe pede pelo Meu Jogo e outra pessoa aprova.
       const owner = await db.from('players').select('profile_id').eq('id', playerId).maybeSingle();
-      if (owner.data?.profile_id && owner.data.profile_id === staff!.id) return Response.json({ error: 'Você não pode lançar valores para você mesmo. Peça pelo Meu Jogo; outra pessoa do Financeiro aprova.' }, { status: 403 });
+      if (owner.data?.profile_id && owner.data.profile_id === staff!.id && !staff!.isMaster) return Response.json({ error: 'Você não pode lançar valores para você mesmo. Peça pelo Meu Jogo; outra pessoa do Financeiro aprova.' }, { status: 403 });
       const total = kind === 'payment' ? -amount : amount * quantity;
       // Validação, gravação do lançamento e atualização do contador acontecem numa única transação no banco.
       const { error } = await db.rpc('record_purchase', { p_tournament_id: current.id, p_player_id: playerId, p_kind: kind, p_quantity: quantity, p_unit_amount: amount, p_total_amount: total, p_payment_method: String(body.paymentMethod ?? ''), p_note: String(body.note ?? '') });

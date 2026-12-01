@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     // Resolve só se ainda estiver pendente: dois cliques não registram o pagamento em dobro.
     // Ninguém confirma o próprio pagamento: outra pessoa do Financeiro ou outro administrador confirma.
     const ownerCheck = await db.from('payment_claims').select('profile_id').eq('id', claimId).maybeSingle();
-    if (ownerCheck.data?.profile_id === staff.id) return Response.json({ error: 'Este pagamento é seu: outra pessoa do Financeiro precisa confirmar.' }, { status: 403 });
+    if (ownerCheck.data?.profile_id === staff.id && !staff.isMaster) return Response.json({ error: 'Este pagamento é seu: outra pessoa do Financeiro precisa confirmar.' }, { status: 403 });
     const claimed = await db.from('payment_claims').update({ status: action === 'confirm' ? 'confirmed' : 'rejected', resolved_at: now, resolved_by: staff.id })
       .eq('id', claimId).eq('status', 'pending').select('*').maybeSingle();
     if (claimed.error) throw claimed.error;
