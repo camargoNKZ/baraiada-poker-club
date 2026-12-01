@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+import { notifyUsers } from '@/lib/push';
 import { cancelProposal, propose, proposalView } from '@/lib/bubble';
 import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
@@ -18,7 +20,7 @@ const chipCount = (value: unknown) => { const n = Math.round(Number(value)); ret
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
+  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleAt: row.raffle_at ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
 }
 
 function tournamentToRow(row: typeof defaultTournament) {
@@ -26,7 +28,7 @@ function tournamentToRow(row: typeof defaultTournament) {
 }
 
 function playerFromRow(row: Row) {
-  return { id: Number(row.id), name: row.name, nickname: row.nickname, phone: row.phone, email: row.email, document: row.document, notes: row.notes, status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, eliminatedAt: row.eliminated_at, createdAt: row.created_at, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '' };
+  return { id: Number(row.id), name: row.name, nickname: row.nickname, phone: row.phone, email: row.email, document: row.document, notes: row.notes, status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, eliminatedAt: row.eliminated_at, createdAt: row.created_at, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '', bonusBuys: Number(row.bonus_buys ?? 0) };
 }
 
 function transactionFromRow(row: Row) {
@@ -35,7 +37,7 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -144,6 +146,8 @@ export async function POST(request: Request) {
         rake_enabled: rakeEnabled, rake_percent: rakeEnabled ? rakePercent : 0,
         pix_key: String(body.pixKey ?? '').trim().slice(0, 140),
         prize_bonus: Math.max(0, Math.round(Number(body.prizeBonus) || 0)), prize_bonus_note: String(body.prizeBonusNote ?? '').trim().slice(0, 80),
+        bonus_value: Math.max(0, Math.round(Number(body.bonusValue) || 0)), starts_at: Number(body.startsAt) > 0 ? Math.round(Number(body.startsAt)) : null,
+        reentry_chips: chipCount(body.reentryChips) ?? setup.reentryChips, bonus_chips: chipCount(body.bonusChips) ?? setup.bonusChips,
         blind_levels: levels, current_level: 0, timer_started_at: null, timer_paused_seconds: levels[0].durationMinutes * 60,
         level_minutes: first.durationMinutes, small_blind: first.smallBlind, big_blind: first.bigBlind, ante: first.ante,
         updated_at: Date.now(), status: 'active',
@@ -159,7 +163,7 @@ export async function POST(request: Request) {
 
     if (action === 'updateTournament') {
       const newType = normalizeType(body.type || current.type);
-      const values = { prize_bonus: body.prizeBonus === undefined ? Number(current.prizeBonus ?? 0) : Math.max(0, Math.round(Number(body.prizeBonus) || 0)), prize_bonus_note: body.prizeBonusNote === undefined ? String(current.prizeBonusNote ?? '') : String(body.prizeBonusNote).trim().slice(0, 80), name: String(body.name || current.name), type: newType, max_buyins: normalizeMaxBuyins(newType, body.maxBuyins ?? current.maxBuyins), entry_value: Math.max(0, Math.round(Number(body.entryValue) || 0)), reentry_value: Math.max(0, Math.round(Number(body.reentryValue) || 0)), addon_value: Math.max(0, Math.round(Number(body.addonValue) || 0)), payout_places: Math.max(1, Math.min(20, Number(body.payoutPlaces) || 1)), payout_percentages: [] as number[], pix_key: String(body.pixKey ?? '').trim().slice(0, 140), rake_enabled: Boolean(body.rakeEnabled), rake_percent: Math.max(0, Math.min(50, Math.round(Number(body.rakePercent) * 100) / 100 || 0)), updated_at: Date.now() };
+      const values = { bonus_value: body.bonusValue === undefined ? Number(current.bonusValue ?? 0) : Math.max(0, Math.round(Number(body.bonusValue) || 0)), starts_at: body.startsAt === undefined ? (current.startsAt ?? null) : (Number(body.startsAt) > 0 ? Math.round(Number(body.startsAt)) : null), start_reminded: body.startsAt !== undefined && Number(body.startsAt) !== Number(current.startsAt ?? 0) ? false : undefined, prize_bonus: body.prizeBonus === undefined ? Number(current.prizeBonus ?? 0) : Math.max(0, Math.round(Number(body.prizeBonus) || 0)), prize_bonus_note: body.prizeBonusNote === undefined ? String(current.prizeBonusNote ?? '') : String(body.prizeBonusNote).trim().slice(0, 80), name: String(body.name || current.name), type: newType, max_buyins: normalizeMaxBuyins(newType, body.maxBuyins ?? current.maxBuyins), entry_value: Math.max(0, Math.round(Number(body.entryValue) || 0)), reentry_value: Math.max(0, Math.round(Number(body.reentryValue) || 0)), addon_value: Math.max(0, Math.round(Number(body.addonValue) || 0)), payout_places: Math.max(1, Math.min(20, Number(body.payoutPlaces) || 1)), payout_percentages: [] as number[], pix_key: String(body.pixKey ?? '').trim().slice(0, 140), rake_enabled: Boolean(body.rakeEnabled), rake_percent: Math.max(0, Math.min(50, Math.round(Number(body.rakePercent) * 100) / 100 || 0)), updated_at: Date.now() };
       if (values.rake_enabled && !(values.rake_percent > 0)) return Response.json({ error: 'Informe o percentual do rake (maior que 0 e até 50%).' }, { status: 400 });
       // Percentuais por posição: precisam somar 100%. Lista vazia = divisão padrão.
       if (Array.isArray(body.payoutPercentages) && body.payoutPercentages.length) {
@@ -179,6 +183,16 @@ export async function POST(request: Request) {
         const result = await db.from('tournaments').update({ bubble_saves: saves }).eq('id', current.id); if (result.error) throw result.error;
         audit = { tournamentId: current.id, action: 'removeBubbleSave', summary: `Desfez o salvo do ${payoutPercentagesOf(current).length + saves.length + 1}º lugar (${brl(removed)})` };
       }
+    } else if (action === 'raffle') {
+      // Sorteio do brinde: só entre quem comprou o bônus buy-in (qualquer status). Sorteio com gerador criptográfico.
+      const eligible = await db.from('players').select('id, name, profile_id').eq('tournament_id', current.id).gt('bonus_buys', 0);
+      if (eligible.error) throw eligible.error;
+      const list = eligible.data ?? [];
+      if (!list.length) return Response.json({ error: 'Ninguém comprou o bônus buy-in ainda: não há participantes para o sorteio.' }, { status: 400 });
+      const winner = list[randomInt(list.length)];
+      const result = await db.from('tournaments').update({ raffle_winner: winner.name, raffle_at: Date.now() }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'raffle', summary: `Sorteio do brinde entre ${list.length} ${list.length === 1 ? 'participante' : 'participantes'} (bônus buy-in): ${winner.name}` };
+      await notifyUsers(db, list.map((p) => p.profile_id as string), { title: '🎁 Sorteio do brinde', body: `${winner.name} ganhou o brinde!`, url: '/painel', tag: 'baraiada-sorteio' });
     } else if (action === 'bubblePropose') {
       // O admin propõe um valor; os jogadores em jogo votam de forma anônima pelo app.
       const amount = Math.round(Number(body.amount) || 0);
@@ -190,9 +204,9 @@ export async function POST(request: Request) {
       audit = { tournamentId: current.id, action: 'bubbleCancel', summary: 'Cancelou a votação da bolha' };
     } else if (action === 'saveChips') {
       // Stack inicial e fichas do add-on do torneio (aba Configuração → Fichas).
-      const values = { starting_stack: chipCount(body.startingStack), addon_chips: chipCount(body.addonChips) };
+      const values = { starting_stack: chipCount(body.startingStack), addon_chips: chipCount(body.addonChips), reentry_chips: chipCount(body.reentryChips), bonus_chips: chipCount(body.bonusChips) };
       const result = await db.from('tournaments').update(values).eq('id', current.id); if (result.error) throw result.error;
-      audit = { tournamentId: current.id, action: 'saveChips', summary: `Definiu as fichas: stack inicial ${values.starting_stack?.toLocaleString('pt-BR') ?? '—'}, add-on ${values.addon_chips?.toLocaleString('pt-BR') ?? '—'}` };
+      audit = { tournamentId: current.id, action: 'saveChips', summary: `Definiu as fichas: stack inicial ${values.starting_stack?.toLocaleString('pt-BR') ?? '—'}, reentrada ${values.reentry_chips?.toLocaleString('pt-BR') ?? 'igual ao stack'}, add-on ${values.addon_chips?.toLocaleString('pt-BR') ?? '—'}, bônus ${values.bonus_chips?.toLocaleString('pt-BR') ?? '—'}` };
     } else if (action === 'saveBlindStructure') {
       const levels = sanitizeStructure(body.levels);
       if (!levels.some((item) => item.kind === 'level')) return Response.json({ error: 'A estrutura precisa ter pelo menos um nível de jogo.' }, { status: 400 });

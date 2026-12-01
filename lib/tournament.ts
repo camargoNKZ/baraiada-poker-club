@@ -10,7 +10,9 @@ export type Tournament = {
   rakeEnabled: boolean; rakePercent: number; // rake descontado do total antes da premiação
   pixKey: string; // chave Pix que recebe os pagamentos do torneio
   bubbleSaves?: number[];
-  prizeBonus?: number; prizeBonusNote?: string; // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
+  prizeBonus?: number; prizeBonusNote?: string;
+  reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; // stack da reentrada; bônus buy-in (valor e fichas)
+  startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;
 };
@@ -24,6 +26,7 @@ export function pointsForPosition(position: number) {
 export type Player = {
   id: number; name: string; nickname: string; phone: string; email: string; document: string; notes: string; status: string; entries: number; reentries: number;
   addons: number; chips: number; tableNo: string; eliminatedAt: number | null; createdAt: number; selfEliminated: boolean; farewellMessage: string;
+  bonusBuys?: number;
 };
 
 export type FinancialTransaction = {
@@ -47,8 +50,8 @@ export const defaultTournament: Tournament = {
 };
 
 export function prizePool(tournament: Tournament, players: Player[], transactions?: FinancialTransaction[]) {
-  if (transactions) return transactions.filter((item) => !item.voidedAt && ['entry', 'reentry', 'addon'].includes(item.kind)).reduce((sum, item) => sum + item.totalAmount, 0);
-  return players.reduce((total, player) => total + player.entries * tournament.entryValue + player.reentries * tournament.reentryValue + player.addons * tournament.addonValue, 0);
+  if (transactions) return transactions.filter((item) => !item.voidedAt && ['entry', 'reentry', 'addon', 'bonus'].includes(item.kind)).reduce((sum, item) => sum + item.totalAmount, 0);
+  return players.reduce((total, player) => total + player.entries * tournament.entryValue + player.reentries * tournament.reentryValue + player.addons * tournament.addonValue + (player.bonusBuys ?? 0) * (tournament.bonusValue ?? 0), 0);
 }
 
 // Rake: percentual do total arrecadado, arredondado para o múltiplo de R$ 5 mais próximo.

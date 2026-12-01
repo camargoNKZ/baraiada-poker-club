@@ -21,9 +21,11 @@ function ChipList({ title, amount, chips }: { title: string; amount: number; chi
 }
 
 // Configuração → Fichas: fichas disponíveis no clube, stack inicial (com a montagem) e calculadora de add-on.
-export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, saving, onSave, saveRef, hideSave = false }: {
-  entryValue: number; addonValue: number; startingStack: number | null; addonChips: number | null; saving: boolean;
-  onSave: (values: { startingStack: number; addonChips: number }) => Promise<boolean>;
+type ChipValues = { startingStack: number; addonChips: number; reentryChips: number | null; bonusChips: number | null };
+export function ChipsPanel({ entryValue, addonValue, reentryValue = 0, bonusValue = 0, startingStack, addonChips, reentryChips = null, bonusChips = null, saving, onSave, saveRef, hideSave = false }: {
+  entryValue: number; addonValue: number; reentryValue?: number; bonusValue?: number;
+  startingStack: number | null; addonChips: number | null; reentryChips?: number | null; bonusChips?: number | null; saving: boolean;
+  onSave: (values: ChipValues) => Promise<boolean>;
   saveRef?: { current: { save: () => Promise<boolean>; dirty: boolean } | null }; hideSave?: boolean;
 }) {
   const [chips, setChips] = useState<number[]>(DEFAULT_CHIPS);
@@ -33,6 +35,11 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
   const [stack, setStack] = useState(String(startingStack ?? 20000));
   const initialPercent = startingStack && addonChips ? Math.round((addonChips / startingStack) * 100) : null;
   const [percent, setPercent] = useState(initialPercent ? String(initialPercent) : '');
+  // Fichas do add-on digitadas direto (ex.: 125.000), em vez da proporção.
+  const [addonDirect, setAddonDirect] = useState(addonChips && initialPercent && Math.abs((startingStack ?? 0) * initialPercent / 100 - addonChips) > 1 ? String(addonChips) : '');
+  // Stack da reentrada (vazio = igual ao stack inicial) e fichas do bônus buy-in.
+  const [reentry, setReentry] = useState(reentryChips ? String(reentryChips) : '');
+  const [bonusStack, setBonusStack] = useState(bonusChips ? String(bonusChips) : '');
 
   useEffect(() => {
     void fetch('/api/settings/chips', { cache: 'no-store' }).then((r) => r.json()).then((d: { chips?: number[] }) => { if (d.chips?.length) setChips(d.chips); }).catch(() => undefined);
@@ -41,7 +48,9 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
   const stackValue = Math.max(0, Math.round(Number(stack) || 0));
   const rec = useMemo(() => addonRecommendation(entryValue, addonValue, stackValue, chips), [entryValue, addonValue, stackValue, chips]);
   const usedPercent = Number(percent) || rec?.recommendedPercent || 0;
-  const addonAmount = stackValue ? roundChips((stackValue * usedPercent) / 100, chips) : 0;
+  const addonAmount = Number(addonDirect) > 0 ? Math.round(Number(addonDirect)) : stackValue ? roundChips((stackValue * usedPercent) / 100, chips) : 0;
+  const reentryValueChips = Number(reentry) > 0 ? Math.round(Number(reentry)) : null;
+  const bonusValueChips = Number(bonusStack) > 0 ? Math.round(Number(bonusStack)) : null;
   // Fichas por real: compara o add-on com o buy-in (mesmo valor = proporção "justa").
   const perRealEntry = entryValue ? stackValue / (entryValue / 100) : 0;
   const perRealAddon = addonValue ? addonAmount / (addonValue / 100) : 0;
@@ -54,11 +63,11 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
   }
   async function saveTournament() {
     if (!stackValue) { setMessage('Informe o stack inicial.'); return false; }
-    const ok = await onSave({ startingStack: stackValue, addonChips: addonAmount });
-    if (ok) setMessage('Stack e add-on salvos no torneio.');
+    const ok = await onSave({ startingStack: stackValue, addonChips: addonAmount, reentryChips: reentryValueChips, bonusChips: bonusValueChips });
+    if (ok) setMessage('Fichas salvas no torneio.');
     return ok;
   }
-  const chipsDirtyTournament = stackValue !== (startingStack ?? 0) || addonAmount !== (addonChips ?? 0);
+  const chipsDirtyTournament = stackValue !== (startingStack ?? 0) || addonAmount !== (addonChips ?? 0) || reentryValueChips !== (reentryChips ?? null) || bonusValueChips !== (bonusChips ?? null);
   if (saveRef) saveRef.current = { save: saveTournament, dirty: chipsDirtyTournament };
   function addChip() {
     const value = Math.round(Number(newChip));
@@ -69,7 +78,7 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
   return (
     <section className="panel mb-4 rounded-[22px] border border-white/8 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><div className="flex items-center gap-2"><Coins className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Fichas</h2></div><p className="mt-1 text-xs text-[#718a81]">Fichas do clube, stack inicial e add-on. A sugestão de blinds também usa essas fichas.</p></div>
+        <div><div className="flex items-center gap-2"><Coins className="size-4 text-[#d7b66a]" /><h2 className="text-lg font-semibold text-white">Fichas</h2></div><p className="mt-1 text-xs text-[#718a81]">Fichas do clube, stack inicial, reentrada, bônus e add-on. A sugestão de blinds também usa essas fichas.</p></div>
         {!hideSave && <button type="button" disabled={saving} onClick={() => void saveTournament()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#d7b66a] px-4 text-sm font-bold text-[#14251e] hover:bg-[#e5c779] disabled:opacity-50"><Save className="size-4" /> Salvar stack e add-on</button>}
       </div>
 
@@ -85,17 +94,26 @@ export function ChipsPanel({ entryValue, addonValue, startingStack, addonChips, 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <div>
           <label className={labelClass}>Stack inicial (fichas)<input type="number" min="1" step="any" className={fieldClass} value={stack} onChange={(e) => setStack(e.target.value)} /></label>
-          <p className="mt-1 text-[11px] text-[#8da79e]">A reentrada recebe o mesmo stack. Buy-in de {money(entryValue)}.</p>
+          <p className="mt-1 text-[11px] text-[#8da79e]">Buy-in de {money(entryValue)}.</p>
           <div className="mt-3"><ChipList title="Montagem do stack" amount={stackValue} chips={chips} /></div>
+          <label className={`mt-4 block ${labelClass}`}>Stack da reentrada (fichas)<input type="number" min="1" step="any" placeholder={`Igual ao stack inicial (${fmt(stackValue)})`} className={fieldClass} value={reentry} onChange={(e) => setReentry(e.target.value)} /></label>
+          <p className="mt-1 text-[11px] text-[#8da79e]">Rebuy de {money(reentryValue)}. Deixe vazio para dar o mesmo stack da entrada.</p>
+          {reentryValueChips ? <div className="mt-3"><ChipList title="Montagem da reentrada" amount={reentryValueChips} chips={chips} /></div> : null}
+          <label className={`mt-4 block ${labelClass}`}>Fichas do bônus buy-in<input type="number" min="1" step="any" placeholder="Sem bônus" className={fieldClass} value={bonusStack} onChange={(e) => setBonusStack(e.target.value)} /></label>
+          <p className="mt-1 text-[11px] text-[#8da79e]">{bonusValue ? `Bônus de ${money(bonusValue)} (definido na configuração do torneio).` : 'Defina o valor do bônus na configuração do torneio para oferecer aos jogadores.'}</p>
+          {bonusValueChips ? <div className="mt-3"><ChipList title="Montagem do bônus" amount={bonusValueChips} chips={chips} /></div> : null}
         </div>
         <div>
           <div className="flex items-center gap-2"><Calculator className="size-4 text-[#d7b66a]" /><p className={labelClass}>Calculadora de add-on</p></div>
-          <label className={`mt-2 block ${labelClass}`}>Proporção do add-on em relação ao stack (%)<input type="number" min="1" max="500" step="any" placeholder={rec ? String(rec.recommendedPercent) : '50'} className={fieldClass} value={percent} onChange={(e) => setPercent(e.target.value)} /></label>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <label className={labelClass}>Proporção do stack (%)<input type="number" min="1" step="any" placeholder={rec ? String(rec.recommendedPercent) : '50'} className={fieldClass} value={addonDirect ? (stackValue ? String(Math.round((Number(addonDirect) / stackValue) * 1000) / 10) : '') : percent} onChange={(e) => { setAddonDirect(''); setPercent(e.target.value); }} /></label>
+            <label className={labelClass}>ou fichas do add-on<input type="number" min="1" step="any" placeholder={fmt(addonAmount)} className={fieldClass} value={addonDirect} onChange={(e) => setAddonDirect(e.target.value)} /></label>
+          </div>
           {rec ? (
             <div className="mt-2 rounded-xl border border-[#d7b66a]/25 bg-[#d7b66a]/[.06] p-3 text-xs text-[#c7d2cd]">
               <p>O add-on custa <strong className="text-white">{money(addonValue)}</strong>, {rec.ratioPercent}% do buy-in. Proporção justa: <strong className="text-white">{rec.minPercent}%</strong> (mesmo valor por ficha). Com bônus para incentivar a compra: até {rec.maxPercent}%.</p>
               <p className="mt-1.5 font-semibold text-[#e3c578]">Recomendado: {rec.recommendedPercent}% · {fmt(rec.recommendedChips)} fichas</p>
-              {Number(percent) !== rec.recommendedPercent && <button type="button" onClick={() => setPercent(String(rec.recommendedPercent))} className="mt-2 h-8 rounded-lg border border-[#d7b66a]/40 px-3 font-semibold text-[#f0e1b5] hover:bg-[#d7b66a]/10">Usar recomendado</button>}
+              {(addonDirect || Number(percent) !== rec.recommendedPercent) && <button type="button" onClick={() => { setAddonDirect(''); setPercent(String(rec.recommendedPercent)); }} className="mt-2 h-8 rounded-lg border border-[#d7b66a]/40 px-3 font-semibold text-[#f0e1b5] hover:bg-[#d7b66a]/10">Usar recomendado</button>}
             </div>
           ) : <p className="mt-2 text-xs text-[#8da79e]">Defina os valores de buy-in e add-on na configuração do torneio para ver a recomendação.</p>}
           <p className="mt-2 text-xs text-[#c7d2cd]">Add-on de <strong className="text-white">{fmt(addonAmount)} fichas</strong>{perRealEntry ? <> · {bonus === 0 ? 'mesmo valor por ficha do buy-in' : bonus > 0 ? `${bonus}% mais fichas por real que o buy-in` : `${Math.abs(bonus)}% menos fichas por real que o buy-in`}</> : null}</p>

@@ -185,6 +185,8 @@ export function purchaseBlockedReason(clock: Pick<ClockState, 'entryOpen' | 'reb
   if ((kind === 'entry' || kind === 'register') && !clock.entryOpen) return ENTRY_CLOSED_MESSAGE;
   if (kind === 'reentry' && !clock.rebuyOpen) return REBUY_CLOSED_MESSAGE;
   if (kind === 'addon' && !clock.addonOpen) return ADDON_CLOSED_MESSAGE;
+  // Bônus buy-in: junto com as entradas (até o fim do 1º intervalo).
+  if (kind === 'bonus' && !clock.entryOpen) return 'O bônus buy-in só pode ser comprado até o fim do primeiro intervalo.';
   return null;
 }
 

@@ -4,7 +4,7 @@ type Db = ReturnType<typeof getSupabase>;
 
 export type AuditActor = { id: string; name: string; nickname?: string; email?: string };
 
-export const KIND_LABEL: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', payment: 'Pagamento' };
+export const KIND_LABEL: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in', payment: 'Pagamento' };
 
 export function brl(cents: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((Number(cents) || 0) / 100);
