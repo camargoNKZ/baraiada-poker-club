@@ -32,12 +32,12 @@ function playerFromRow(row: Row) {
 }
 
 function transactionFromRow(row: Row) {
-  return { id: Number(row.id), playerId: Number(row.player_id), kind: row.kind, quantity: row.quantity, unitAmount: row.unit_amount, totalAmount: row.total_amount, paymentMethod: row.payment_method, note: row.note, createdAt: row.created_at, voidedAt: row.voided_at };
+  return { id: Number(row.id), playerId: Number(row.player_id), kind: row.kind, quantity: row.quantity, unitAmount: row.unit_amount, totalAmount: row.total_amount, paymentMethod: row.payment_method, note: row.note, createdAt: row.created_at, voidedAt: row.voided_at, chipsDeliveredAt: row.chips_delivered_at ?? null };
 }
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', deliverChips: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -183,6 +183,15 @@ export async function POST(request: Request) {
         const result = await db.from('tournaments').update({ bubble_saves: saves }).eq('id', current.id); if (result.error) throw result.error;
         audit = { tournamentId: current.id, action: 'removeBubbleSave', summary: `Desfez o salvo do ${payoutPercentagesOf(current).length + saves.length + 1}º lugar (${brl(removed)})` };
       }
+    } else if (action === 'deliverChips') {
+      // Entrega de fichas: marca (ou desmarca) que as fichas da compra foram entregues ao jogador.
+      const id = Number(body.transactionId);
+      const delivered = body.delivered !== false;
+      const tx = await db.from('financial_transactions').select('id, player_id, kind').eq('id', id).eq('tournament_id', current.id).is('voided_at', null).maybeSingle();
+      if (tx.error) throw tx.error;
+      if (!tx.data || tx.data.kind === 'payment') return Response.json({ error: 'Compra não encontrada.' }, { status: 400 });
+      const result = await db.from('financial_transactions').update({ chips_delivered_at: delivered ? Date.now() : null, chips_delivered_by: delivered ? staff!.id : null }).eq('id', id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: delivered ? 'deliverChips' : 'undeliverChips', summary: `${delivered ? 'Entregou' : 'Desfez a entrega de'} fichas (${KIND_LABEL[tx.data.kind] ?? tx.data.kind}) de ${await playerName(db, Number(tx.data.player_id))}` };
     } else if (action === 'raffle') {
       // Sorteio do brinde: só entre quem comprou o bônus buy-in (qualquer status). Sorteio com gerador criptográfico.
       const eligible = await db.from('players').select('id, name, profile_id').eq('tournament_id', current.id).gt('bonus_buys', 0);
