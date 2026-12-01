@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     await logAction(db, { actor: profile, tournamentId: tournament.id, action: 'createRequest', summary: kind === 'register' ? 'Pediu inscrição no torneio' : `Pediu ${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 ? ` ×${quantity}` : ''}` });
     await notifyTournamentChange();
     // Avisa no celular quem aprova (administradores e Financeiro).
-    await notifyFinanceTeam(db, { title: '🙋 Nova solicitação', body: `${profile.name}: ${kind === 'register' ? 'inscrição' : `${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 && kind !== 'addon' ? ' dupla' : ''}`}`, url: '/controle#solicitacoes', tag: 'baraiada-solicitacao' });
+    await notifyFinanceTeam(db, { title: '🙋 Nova solicitação', body: `${profile.name}: ${kind === 'register' ? 'inscrição' : `${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 && kind !== 'addon' ? ' dupla' : ''}`}`, url: '/controle/financeiro', tag: 'baraiada-solicitacao' });
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Erro ao enviar solicitação.' }, { status: 500 });
