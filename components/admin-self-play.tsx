@@ -26,6 +26,7 @@ type SelfState = {
   pool?: number;
   paymentClaim?: ClaimStatus;
   prizes?: PrizeItem[];
+  requests?: { id: number; kind: string; quantity: number; withBonus: boolean; status: string; requestedAt: number }[];
   bubble?: import('@/lib/bubble').BubbleProposal | null;
 };
 
@@ -70,15 +71,15 @@ export function AdminSelfPlay() {
   }
 
   const [wantBonus, setWantBonus] = useState(false);
+  // Pedidos aguardando o Financeiro (a equipe também precisa de aprovação).
+  const pendingKinds = new Set((state?.requests ?? []).filter((r) => r.status === 'pending').flatMap((r) => r.withBonus ? [r.kind, 'bonus'] : [r.kind]));
   async function launch(kind: 'entry' | 'reentry' | 'addon' | 'bonus', quantity: number) {
     setBusy(true); setError('');
-    const response = await fetch('/api/admin/self', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'launch', kind, quantity }) });
+    const response = await fetch('/api/admin/self', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'launch', kind, quantity, withBonus: kind === 'entry' && wantBonus }) });
     const data = await response.json() as SelfState & { error?: string };
     setBusy(false);
-    if (!response.ok) { setError(data.error || 'Não foi possível lançar.'); return; }
-    setState(data); setError('');
-    // Entrada com o checkbox do bônus marcado: lança o bônus em seguida.
-    if (kind === 'entry' && wantBonus) { setWantBonus(false); await launch('bonus', 1); }
+    if (!response.ok) { setError(data.error || 'Não foi possível enviar o pedido.'); return; }
+    setState(data); setError(''); setWantBonus(false);
   }
 
   async function reportElimination() {
@@ -119,8 +120,8 @@ export function AdminSelfPlay() {
         <>
           <MyPrizes prizes={state.prizes} />
           <BubbleVotePrompt proposal={state.bubble} onVoted={() => void refresh()} />
-          {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) ? <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
-          {state.player && state.accounting && !shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: false }) && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
+          {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }) ? <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
+          {state.player && state.accounting && !shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }) && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
           <section className="panel mb-4 rounded-[22px] border border-[#c9a45a]/20 p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#d7b66a]">{state.tournament.type}</p><h1 className="mt-1 break-words text-xl font-semibold">{state.tournament.name}</h1></div>
@@ -135,29 +136,30 @@ export function AdminSelfPlay() {
               </div>
             )}
 
+            {(state.requests ?? []).some((r) => r.status === 'pending') && <div className="mt-5 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#e3c578]"><p className="font-semibold">Aguardando aprovação do Financeiro:</p><p className="mt-1 text-xs text-[#f0e1b5]">{(state.requests ?? []).filter((r) => r.status === 'pending').map((r) => `${({ entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in' } as Record<string, string>)[r.kind] ?? r.kind}${r.quantity > 1 && r.kind !== 'addon' ? ' dupla' : ''}${r.withBonus ? ' + bônus' : ''}`).join(' · ')}</p><p className="mt-1 text-[11px] text-[#c7ae7e]">A equipe também passa pela aprovação. Outra pessoa do Financeiro ou outro administrador aprova.</p></div>}
             <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
               {!state.player || state.player.entries < 1 ? (
                 state.tournament.entryOpen && <>
                   {(state.tournament.bonusValue ?? 0) > 0 && <label className="flex w-full cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>Bônus buy-in ({money(state.tournament.bonusValue ?? 0)}{state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''} · concorre ao sorteio)<span className="block text-xs text-[#c7ae7e]">Marque para lançar junto com a entrada. Só uma vez.</span></span></label>}
-                  <Button disabled={busy} onClick={() => launch('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
-                  <Button disabled={busy} onClick={() => launch('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>
+                  <Button disabled={busy} onClick={() => launch('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
+                  <Button disabled={busy} onClick={() => launch('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>
                 </>
               ) : (
                 <>
                   {/* Cada botão só aparece enquanto a ação está disponível. */}
                   {state.tournament.rebuyOpen && (state.player?.addons ?? 0) < 1 && <>
-                    <Button disabled={busy} onClick={() => launch('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada ({money(state.tournament.reentryValue)}{rebuyFichas(1)})</Button>
-                    <Button disabled={busy} onClick={() => launch('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Reentrada dupla ({money(state.tournament.reentryValue * 2)}{rebuyFichas(2)})</Button>
+                    <Button disabled={busy} onClick={() => launch('reentry', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada ({money(state.tournament.reentryValue)}{rebuyFichas(1)})</Button>
+                    <Button disabled={busy} onClick={() => launch('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{rebuyFichas(2)})</Button>
                   </>}
                   {/* Sem resposta ainda, o add-on é oferecido pela pergunta do intervalo; depois do "não", o botão permite mudar de ideia. */}
                   {(state.tournament.bonusValue ?? 0) > 0 && ((state.player?.bonusBuys ?? 0) > 0 || (state.tournament.entryOpen && (state.player?.addons ?? 0) < 1)) && (
                     <label className={`flex w-full items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf] ${(state.player?.bonusBuys ?? 0) > 0 ? '' : 'cursor-pointer'}`}>
-                      <input type="checkbox" checked={(state.player?.bonusBuys ?? 0) > 0 || wantBonus} disabled={busy || (state.player?.bonusBuys ?? 0) > 0} onChange={(e) => { if ((state.player?.entries ?? 0) < 1) setWantBonus(e.target.checked); else if (e.target.checked && confirm('Comprar o bônus buy-in? Só pode ser comprado uma vez.')) void launch('bonus', 1); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
+                      <input type="checkbox" checked={(state.player?.bonusBuys ?? 0) > 0 || pendingKinds.has('bonus') || wantBonus} disabled={busy || (state.player?.bonusBuys ?? 0) > 0 || pendingKinds.has('bonus')} onChange={(e) => { if ((state.player?.entries ?? 0) < 1) setWantBonus(e.target.checked); else if (e.target.checked && confirm('Comprar o bônus buy-in? Só pode ser comprado uma vez.')) void launch('bonus', 1); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
                       <span>Bônus buy-in ({money(state.tournament.bonusValue ?? 0)}{state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''} · concorre ao sorteio)<span className="block text-xs text-[#c7ae7e]">{(state.player?.bonusBuys ?? 0) > 0 ? '✓ Bônus adquirido.' : (state.player?.entries ?? 0) < 1 ? 'Marque para lançar junto com a entrada. Só uma vez.' : 'Opcional · só pode ser comprado uma vez.'}</span></span>
                     </label>
                   )}
                   {state.tournament.addonOpen && (state.player?.addons ?? 0) < 1 && state.player?.addonDeclined && (
-                    <Button disabled={busy} onClick={() => launch('addon', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> Add-on ({money(state.tournament.addonValue)}{addonFichas()})</Button>
+                    <Button disabled={busy} onClick={() => launch('addon', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> Solicitar add-on ({money(state.tournament.addonValue)}{addonFichas()})</Button>
                   )}
                   {state.tournament.eliminationOpen && state.player?.status === 'active' && (
                     <Button disabled={busy} onClick={() => setEliminating(true)} variant="outline" className="h-10 border-[#d88383]/30 bg-[#d88383]/8 px-4 text-[#e5a0a0] hover:bg-[#d88383]/15"><Flag className="size-4" /> Reportar eliminação</Button>

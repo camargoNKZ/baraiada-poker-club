@@ -5,7 +5,7 @@ import { Check, Clock3, Inbox, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
-type PlayerRequest = { id: number; kind: string; quantity: number; withBonus?: boolean; note: string; status: string; requestedAt: number; resolvedAt: number | null; playerName: string; playerNickname: string; playerEmail: string; playerPhone: string };
+type PlayerRequest = { id: number; kind: string; quantity: number; withBonus?: boolean; mine?: boolean; note: string; status: string; requestedAt: number; resolvedAt: number | null; playerName: string; playerNickname: string; playerEmail: string; playerPhone: string };
 
 // "Entrada dupla" / "Reentrada dupla" quando o pedido é de 2.
 const requestLabel = (kind: string, quantity: number, withBonus = false) => `${kindLabel[kind] ?? kind}${quantity > 1 ? (kind === 'entry' || kind === 'reentry' ? ' dupla' : ` ×${quantity}`) : ''}${withBonus ? ' + bônus buy-in' : ''}`;
@@ -63,10 +63,10 @@ export function RequestsPanel({ embedded = false }: { embedded?: boolean } = {})
                 <p className="text-xs text-[#8da79e]"><strong className="text-[#e3c578]">{requestLabel(item.kind, item.quantity, item.withBonus)}</strong> · {new Date(item.requestedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>
                 {item.note && <p className="mt-1 text-xs italic text-[#698179]">"{item.note}"</p>}
               </div>
-              <div className="flex gap-2">
+              {item.mine ? <span className="text-xs font-semibold text-[#e3c578]">Seu pedido · outra pessoa do Financeiro aprova</span> : <div className="flex gap-2">
                 <Button disabled={busyId === item.id} onClick={() => resolve(item.id, 'reject')} variant="outline" className="h-9 border-[#d88383]/30 bg-transparent px-3 text-[#d88383] hover:bg-[#d88383]/10"><X className="size-4" /> Recusar</Button>
                 <Button disabled={busyId === item.id} onClick={() => resolve(item.id, 'approve')} className="h-9 bg-[#d7b66a] px-3 font-bold text-[#14251e] hover:bg-[#e5c779]"><Check className="size-4" /> Aprovar</Button>
-              </div>
+              </div>}
             </div>
           ))}
           {requests && !pending.length && <div className="px-6 py-10 text-center text-sm text-[#60786f]"><Inbox className="mx-auto mb-2 size-6 text-[#526960]" />Nenhuma solicitação pendente.</div>}
