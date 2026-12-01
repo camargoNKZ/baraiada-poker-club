@@ -34,6 +34,7 @@ async function loadRequests(db: ReturnType<typeof getSupabase>) {
       id: Number(row.id),
       kind: row.kind,
       quantity: row.quantity,
+      withBonus: Boolean(row.with_bonus),
       note: row.note,
       status: row.status,
       requestedAt: row.requested_at,
@@ -144,9 +145,14 @@ export async function POST(request: Request) {
       // Aprova a solicitação e lança o valor juntos: dois cliques em "Aprovar" não geram lançamento em dobro.
       const { error } = await db.rpc('record_purchase', { p_tournament_id: tournament.id, p_player_id: player.id, p_kind: req.kind, p_quantity: req.quantity, p_unit_amount: amount, p_total_amount: total, p_note: note, p_request_id: requestId, p_resolved_by: admin.id });
       throwIfError(error);
+      // Entrada pedida com o checkbox do bônus buy-in: lança o bônus logo depois da entrada.
+      if (req.with_bonus && req.kind === 'entry' && Number(tournament.bonus_value) > 0) {
+        const bonus = await db.rpc('record_purchase', { p_tournament_id: tournament.id, p_player_id: player.id, p_kind: 'bonus', p_quantity: 1, p_unit_amount: tournament.bonus_value, p_total_amount: tournament.bonus_value, p_note: 'Bônus buy-in (marcado na inscrição)' });
+        if (bonus.error && !/já comprou/.test(bonus.error.message)) throwIfError(bonus.error);
+      }
     }
 
-    await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'approveRequest', summary: `Aprovou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind}${req.quantity > 1 ? ` ×${req.quantity}` : ''} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
+    await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'approveRequest', summary: `Aprovou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind}${req.quantity > 1 ? ` ×${req.quantity}` : ''}${req.with_bonus ? ' + bônus buy-in' : ''} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
     await notifyTournamentChange();
     await notifyUsers(db, [req.profile_id], { title: '✅ Solicitação aprovada', body: `Sua ${(REQ_LABEL[req.kind] ?? req.kind).toLowerCase()}${req.quantity > 1 ? ' dupla' : ''} foi aprovada.`, url: '/jogador' });
     return Response.json({ ok: true, requests: await loadRequests(db) });

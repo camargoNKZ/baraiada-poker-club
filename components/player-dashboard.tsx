@@ -17,13 +17,13 @@ import type { PlayerProfile } from '@/lib/player-auth';
 
 type Tournament = { id: number; reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; startsAt?: number | null; startingStack?: number | null; addonChips?: number | null; entryDoubleValue?: number; name: string; type: string; maxBuyins: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPlaces: number; eliminationOpen: boolean; entryOpen: boolean; rebuyOpen: boolean; addonOpen: boolean; pixKey: string };
 type PlayerRow = { id: number; bonusBuys?: number; addonDeclined: boolean; status: string; entries: number; reentries: number; addons: number; chips: number; tableNo: string; selfEliminated: boolean; farewellMessage: string };
-type PlayerRequest = { id: number; kind: string; quantity: number; status: string; note: string; requestedAt: number; resolvedAt: number | null };
+type PlayerRequest = { id: number; kind: string; quantity: number; withBonus?: boolean; status: string; note: string; requestedAt: number; resolvedAt: number | null };
 type Accounting = { charged: number; paid: number; balance: number };
 type ExtractItem = { id: number; kind: string; quantity: number; totalAmount: number; createdAt: number };
 type JogadorState = { profile: PlayerProfile; roleLabel: string; tournament: Tournament | null; player: PlayerRow | null; requests: PlayerRequest[]; accounting: Accounting; extract: ExtractItem[]; pool: number; paymentClaim: ClaimStatus; prizes: PrizeItem[]; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
 const kindLabel: Record<string, string> = { register: 'Inscrição', entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in' };
-const requestLabel = (kind: string, quantity: number) => `${kindLabel[kind] ?? kind}${quantity > 1 && (kind === 'entry' || kind === 'reentry') ? ' dupla' : ''}`;
+const requestLabel = (kind: string, quantity: number, withBonus = false) => `${kindLabel[kind] ?? kind}${quantity > 1 && (kind === 'entry' || kind === 'reentry') ? ' dupla' : ''}${withBonus ? ' + bônus' : ''}`;
 const statusLabel: Record<string, { label: string; className: string }> = {
   pending: { label: 'Aguardando aprovação', className: 'bg-[#e3c578]/15 text-[#e3c578]' },
   approved: { label: 'Aprovado', className: 'bg-[#65d19e]/15 text-[#65d19e]' },
@@ -37,6 +37,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const [eliminating, setEliminating] = useState(false);
   const [farewell, setFarewell] = useState('');
   const [tab, setTab] = useState<'jogo' | 'area'>('jogo');
+  const [wantBonus, setWantBonus] = useState(false);
   const router = useRouter();
 
   const refresh = useCallback(async () => {
@@ -53,7 +54,8 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
   async function sendRequest(kind: string, quantity = 1) {
     setSending(true); setError('');
-    const response = await fetch('/api/jogador/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, quantity }) });
+    // A entrada leva junto o bônus buy-in quando o checkbox está marcado.
+    const response = await fetch('/api/jogador/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, quantity, withBonus: kind === 'entry' && wantBonus }) });
     const data = await response.json() as { ok?: boolean; error?: string };
     setSending(false);
     if (!response.ok) { setError(data.error || 'Não foi possível enviar a solicitação.'); return; }
@@ -88,6 +90,11 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const rebuyFichas = (n: number) => rebuyChips ? ` · ${(rebuyChips * n).toLocaleString('pt-BR')} fichas` : '';
   const addonFichas = () => addonChipsValue ? ` · +${addonChipsValue.toLocaleString('pt-BR')} fichas` : '';
   const askAddon = Boolean(state.tournament && state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }));
+  // Bônus buy-in (checkbox separado, uma única vez): comprado, pedido (sozinho ou junto com a entrada) ou disponível.
+  const bonusOffered = Boolean(state?.tournament && (state.tournament.bonusValue ?? 0) > 0);
+  const bonusBought = (state?.player?.bonusBuys ?? 0) > 0;
+  const bonusPending = Boolean(state?.requests.some((r) => r.status === 'pending' && (r.kind === 'bonus' || r.withBonus)));
+  const bonusLabel = state?.tournament ? `Bônus buy-in (${money(state.tournament.bonusValue ?? 0)}${state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''} · concorre ao sorteio do brinde)` : '';
   // Quantas compras (entrada + reentradas) ainda cabem pelo tipo do torneio; null = sem limite.
   const buyinsLeft = state?.tournament && state.player ? remainingBuyins(state.tournament.type, state.tournament.maxBuyins, state.player.entries, state.player.reentries) : null;
   async function declineAddon() {
@@ -149,7 +156,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                 ) : (
                   <div className="mt-5">
                     <p className="mb-3 text-xs text-[#789087]">{state.tournament.entryOpen ? 'Você ainda não está no torneio. Solicite sua entrada para se inscrever.' : 'Você não está inscrito neste torneio.'}</p>
-                    {state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
+                    {state.tournament.entryOpen && bonusOffered && <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só pode ser comprado uma vez.</span></span></label>}{state.tournament.entryOpen && <div className="flex flex-wrap gap-2">
                       <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
                       {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-5 font-bold text-[#14251e] hover:bg-[#e5c779]"><UserPlus className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>}
                     </div>}
@@ -163,15 +170,23 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     ))}
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-white/8 pt-5">
-                    {state.player.entries < 1 ? (
-                      pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
+                    {state.player.entries < 1 ? (<>
+                      {state.tournament.entryOpen && bonusOffered && !pendingKinds.has('entry') && <label className="flex w-full cursor-pointer items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf]"><input type="checkbox" checked={wantBonus} onChange={(e) => setWantBonus(e.target.checked)} className="mt-0.5 size-4 accent-[#d7b66a]" /><span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">Opcional · só pode ser comprado uma vez.</span></span></label>}
+                      {pendingKinds.has('entry') ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Entrada solicitada, aguardando aprovação.</span>
                       : state.tournament.entryOpen && <>
                         <Button disabled={sending} onClick={() => sendRequest('entry', 1)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada ({money(state.tournament.entryValue)}{fichasFor(1)})</Button>
                         {state.tournament.type !== 'Freezeout' && <Button disabled={sending} onClick={() => sendRequest('entry', 2)} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]"><CircleDollarSign className="size-4" /> Solicitar entrada dupla ({money((state.tournament.entryDoubleValue ?? state.tournament.entryValue * 2))}{fichasFor(2)})</Button>}
-                      </>
+                      </>}
+                    </>
                     ) : (
                       <>
                         {/* Cada botão só aparece enquanto a ação está disponível. */}
+                        {bonusOffered && (bonusBought || bonusPending || (state.tournament.entryOpen && state.player.addons < 1)) && (
+                          <label className={`flex w-full items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf] ${bonusBought || bonusPending ? '' : 'cursor-pointer'}`}>
+                            <input type="checkbox" checked={bonusBought || bonusPending} disabled={sending || bonusBought || bonusPending} onChange={(e) => { if (e.target.checked && confirm(`Comprar o ${bonusLabel}? Só pode ser comprado uma vez.`)) void sendRequest('bonus'); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
+                            <span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">{bonusBought ? '✓ Bônus adquirido · você está no sorteio.' : bonusPending ? 'Pedido enviado, aguardando aprovação.' : 'Opcional · só pode ser comprado uma vez.'}</span></span>
+                          </label>
+                        )}
                         {/* O add-on é a última compra: depois de pedido ou feito, some a reentrada. */}
                         {state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
                           ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Reentrada solicitada, aguardando aprovação.</span>
@@ -180,10 +195,6 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                             {(buyinsLeft === null || buyinsLeft >= 2) && <Button disabled={sending} onClick={() => sendRequest('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{rebuyFichas(2)})</Button>}
                             {buyinsLeft !== null && <span className="flex items-center text-xs text-[#8da79e]">Restam {buyinsLeft} {buyinsLeft === 1 ? 'reentrada' : 'reentradas'} ({state.tournament.maxBuyins} no total com a entrada)</span>}
                           </>)}
-                        {/* Bônus buy-in: compra opcional, uma por jogador, enquanto as entradas estão abertas. */}
-                        {(state.tournament.bonusValue ?? 0) > 0 && state.tournament.entryOpen && (state.player.bonusBuys ?? 0) < 1 && state.player.addons < 1 && (pendingKinds.has('bonus')
-                          ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Bônus solicitado, aguardando aprovação.</span>
-                          : <Button disabled={sending} onClick={() => sendRequest('bonus')} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left bg-[#e3c578] px-4 font-bold text-[#171008] hover:bg-[#f0d48a]"><Sparkles className="size-4" /> Bônus buy-in ({money(state.tournament.bonusValue ?? 0)}{state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''}{' · concorre ao sorteio'})</Button>)}
                         {!askAddon && state.tournament.addonOpen && state.player.addons < 1 && (
                           <Button disabled={sending || pendingKinds.has('addon')} onClick={() => sendRequest('addon')} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> {pendingKinds.has('addon') ? 'Add-on solicitado' : `Solicitar add-on (${money(state.tournament.addonValue)}${addonFichas()})`}</Button>
                         )}
@@ -236,7 +247,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
               <div className="divide-y divide-white/6">
                 {state.requests.map((item) => {
                   const status = statusLabel[item.status] ?? statusLabel.pending;
-                  return <div key={item.id} className="flex items-center justify-between px-5 py-3 text-sm"><div><p className="font-medium text-[#dce5e1]">{requestLabel(item.kind, item.quantity)}</p><p className="text-xs text-[#698179]">{new Date(item.requestedAt).toLocaleString('pt-BR')}</p></div><span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[.08em] ${status.className}`}>{status.label}</span></div>;
+                  return <div key={item.id} className="flex items-center justify-between px-5 py-3 text-sm"><div><p className="font-medium text-[#dce5e1]">{requestLabel(item.kind, item.quantity, item.withBonus)}</p><p className="text-xs text-[#698179]">{new Date(item.requestedAt).toLocaleString('pt-BR')}</p></div><span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[.08em] ${status.className}`}>{status.label}</span></div>;
                 })}
                 {!state.requests.length && <div className="px-5 py-8 text-center text-sm text-[#60786f]">Suas solicitações vão aparecer aqui.</div>}
               </div>

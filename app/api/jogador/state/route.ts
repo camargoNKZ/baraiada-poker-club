@@ -19,7 +19,7 @@ function playerFromRow(row: Row) {
 }
 
 function requestFromRow(row: Row) {
-  return { id: Number(row.id), kind: row.kind, quantity: row.quantity, status: row.status, note: row.note, requestedAt: row.requested_at, resolvedAt: row.resolved_at };
+  return { id: Number(row.id), kind: row.kind, quantity: row.quantity, withBonus: Boolean(row.with_bonus), status: row.status, note: row.note, requestedAt: row.requested_at, resolvedAt: row.resolved_at };
 }
 
 const kindLabel: Record<string, string> = { entry: 'Entrada', reentry: 'Reentrada', addon: 'Add-on', bonus: 'Bônus buy-in', payment: 'Pagamento' };

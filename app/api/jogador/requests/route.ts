@@ -19,6 +19,8 @@ export async function POST(request: Request) {
     const kind = String(body.kind ?? '');
     // Entrada e reentrada: simples (1) ou dupla (2).
     const quantity = Math.max(1, Math.min(2, Math.floor(Number(body.quantity) || 1)));
+    // Checkbox do bônus buy-in junto com a entrada (uma única vez por jogador).
+    const withBonus = kind === 'entry' && Boolean(body.withBonus);
     const note = String(body.note ?? '').trim();
     if (!KINDS.includes(kind)) return Response.json({ error: 'Solicitação inválida.' }, { status: 400 });
 
@@ -44,6 +46,8 @@ export async function POST(request: Request) {
       if ((kind === 'reentry' || kind === 'addon') && Number(player.entries) < 1) return Response.json({ error: 'Sua entrada ainda precisa ser aprovada antes de reentradas ou add-ons.' }, { status: 400 });
       if (kind === 'addon' && Number(player.addons) >= 1) return Response.json({ error: 'Você já lançou o add-on deste torneio.' }, { status: 400 });
       if (kind === 'bonus') {
+        const pendingEntryBonus = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', profile.id).eq('status', 'pending').eq('with_bonus', true).limit(1).maybeSingle();
+        if (pendingEntryBonus.data) return Response.json({ error: 'Seu bônus já foi pedido junto com a entrada.' }, { status: 400 });
         if (!(Number(tournament.bonus_value) > 0)) return Response.json({ error: 'Este torneio não tem bônus buy-in.' }, { status: 400 });
         if (Number(player.entries) < 1) return Response.json({ error: 'Sua entrada precisa ser aprovada antes do bônus.' }, { status: 400 });
         if (Number(player.bonus_buys ?? 0) >= 1) return Response.json({ error: 'Você já comprou o bônus buy-in.' }, { status: 400 });
@@ -52,6 +56,7 @@ export async function POST(request: Request) {
 
     // O add-on é a última compra: depois de pedido ou lançado, não dá para pedir mais nada.
     if (player && Number(player.addons) >= 1) return Response.json({ error: 'Você já fez o add-on: não há mais compras neste torneio.' }, { status: 400 });
+    if (withBonus && !(Number(tournament.bonus_value) > 0)) return Response.json({ error: 'Este torneio não tem bônus buy-in.' }, { status: 400 });
     // Regras do tipo de torneio (Freezeout / Reentrada limitada); pedidos pendentes contam como já feitos.
     if (kind === 'entry' || kind === 'reentry') {
       const pendingBuyins = await db.from('player_requests').select('quantity').eq('tournament_id', tournament.id).eq('profile_id', profile.id).in('kind', ['entry', 'reentry']).eq('status', 'pending');
@@ -72,6 +77,7 @@ export async function POST(request: Request) {
       profile_id: profile.id,
       player_id: player?.id ?? null,
       kind,
+      with_bonus: withBonus,
       quantity: kind === 'register' || kind === 'addon' ? 1 : quantity,
       note,
       status: 'pending',
