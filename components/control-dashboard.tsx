@@ -6,6 +6,7 @@ import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
 import { BubbleSaveCard } from '@/components/bubble-save-card';
 import { ChipsPanel } from '@/components/chips-panel';
+import { ChipsDeliveryPanel } from '@/components/chips-delivery-panel';
 import { RaffleCard } from '@/components/raffle-card';
 import { NextTournamentSetup } from '@/components/next-tournament-setup';
 import { announcementText, openWhatsApp } from '@/lib/whatsapp';
