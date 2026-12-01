@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, Award, Medal, Percent, Trophy, Wallet } from 'lucide-react';
+import { MyPrizes, type PrizeItem } from '@/components/my-prizes';
 import { useCallback, useEffect, useState } from 'react';
 import type { PlayerStats } from '@/lib/player-stats';
 
@@ -10,16 +11,16 @@ const tone = (cents: number) => cents > 0 ? 'text-[#65d19e]' : cents < 0 ? 'text
 
 // "Minha área": desempenho do jogador no ano (torneios, vitórias, investido, prêmios, balanço, ranking) e o histórico.
 export function MyArea({ embedded = false }: { embedded?: boolean } = {}) {
-  const [data, setData] = useState<{ profile: { name: string; nickname: string }; stats: PlayerStats } | null>(null);
+  const [data, setData] = useState<{ profile: { name: string; nickname: string }; stats: PlayerStats; prizes?: PrizeItem[] } | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     try {
       const response = await fetch(`/api/minha-area${year ? `?ano=${year}` : ''}`, { cache: 'no-store' });
-      const json = await response.json() as { profile?: { name: string; nickname: string }; stats?: PlayerStats; error?: string };
+      const json = await response.json() as { profile?: { name: string; nickname: string }; stats?: PlayerStats; prizes?: PrizeItem[]; error?: string };
       if (!response.ok || !json.stats || !json.profile) throw new Error(json.error || 'Não foi possível carregar.');
-      setData({ profile: json.profile, stats: json.stats }); setError('');
+      setData({ profile: json.profile, stats: json.stats, prizes: json.prizes }); setError('');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Erro de conexão.'); }
   }, [year]);
   useEffect(() => { void load(); }, [load]);
@@ -47,6 +48,7 @@ export function MyArea({ embedded = false }: { embedded?: boolean } = {}) {
         {error && <p className="mb-4 text-sm text-[#c36a56]">{error}</p>}
         {!data && !error && <p className="text-sm text-[#a48e6a]">Carregando…</p>}
         {data && <>
+          <div className="mb-4"><MyPrizes prizes={data.prizes} /></div>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {cards.map((c) => <article key={c.label} className="panel rounded-[18px] border border-[#c9a45a]/15 p-4"><div className="flex items-start justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#a48e6a]">{c.label}</p><c.icon className="size-4 shrink-0 text-[#c9a45a]" /></div><p className={`mt-3 text-xl font-semibold tracking-[-.03em] sm:text-2xl ${c.color ?? 'text-[#f7edcf]'}`}>{c.value}</p><p className="mt-1 text-[11px] text-[#8b7352]">{c.detail}</p></article>)}
           </section>

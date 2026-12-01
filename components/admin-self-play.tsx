@@ -1,7 +1,7 @@
 'use client';
 import { BubbleVotePrompt } from '@/components/bubble-save-card';
 
-import { MyPrizes, type PrizeItem } from '@/components/my-prizes';
+import type { PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { CircleDollarSign, Copy, Flag, LoaderCircle, Sparkles } from 'lucide-react';
@@ -115,10 +115,9 @@ export function AdminSelfPlay() {
           <Button disabled={busy} onClick={linkProfile} className="mt-4 h-10 bg-[#d7b66a] px-4 font-bold text-[#14251e] hover:bg-[#e5c779]">Vincular cadastro</Button>
         </div>
       ) : !state.tournament ? (
-        <><MyPrizes prizes={state.prizes} /><div className="panel rounded-[22px] border border-[#c9a45a]/20 px-6 py-12 text-center text-sm text-[#a48e6a]">Nenhum torneio ativo no momento.</div></>
+        <><div className="panel rounded-[22px] border border-[#c9a45a]/20 px-6 py-12 text-center text-sm text-[#a48e6a]">Nenhum torneio ativo no momento.</div></>
       ) : (
         <>
-          <MyPrizes prizes={state.prizes} />
           <BubbleVotePrompt proposal={state.bubble} onVoted={() => void refresh()} />
           {state.player && shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }) ? <AddonPrompt addonValue={state.tournament.addonValue} addonChips={state.tournament.addonChips} busy={busy} onYes={() => launch('addon', 1)} onNo={declineAddon} /> : null}
           {state.player && state.accounting && !shouldAskAddon({ addonOpen: state.tournament.addonOpen, status: state.player.status, entries: state.player.entries, addons: state.player.addons, addonDeclined: state.player.addonDeclined, addonPending: pendingKinds.has('addon') }) && shouldShowPaymentAlert({ balance: state.accounting.balance, addons: state.player.addons, addonDeclined: state.player.addonDeclined, purchasesOver: !state.tournament.rebuyOpen && state.tournament.eliminationOpen , eliminated: state.player.status === 'eliminated'}) && <PaymentAlert spent={{ charged: state.accounting.charged, paid: state.accounting.paid }} balance={state.accounting.balance} pixKey={state.tournament.pixKey} claim={state.paymentClaim} onClaimed={() => void refresh()} />}
@@ -152,12 +151,6 @@ export function AdminSelfPlay() {
                     <Button disabled={busy} onClick={() => launch('reentry', 2)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><CircleDollarSign className="size-4" /> Solicitar reentrada dupla ({money(state.tournament.reentryValue * 2)}{rebuyFichas(2)})</Button>
                   </>}
                   {/* Sem resposta ainda, o add-on é oferecido pela pergunta do intervalo; depois do "não", o botão permite mudar de ideia. */}
-                  {(state.tournament.bonusValue ?? 0) > 0 && ((state.player?.bonusBuys ?? 0) > 0 || pendingKinds.has('bonus')) && (
-                    <label className={`flex w-full items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf] ${(state.player?.bonusBuys ?? 0) > 0 ? '' : 'cursor-pointer'}`}>
-                      <input type="checkbox" checked={(state.player?.bonusBuys ?? 0) > 0 || pendingKinds.has('bonus') || wantBonus} disabled={busy || (state.player?.bonusBuys ?? 0) > 0 || pendingKinds.has('bonus')} onChange={(e) => { if ((state.player?.entries ?? 0) < 1) setWantBonus(e.target.checked); else if (e.target.checked && confirm('Comprar o bônus buy-in? Só pode ser comprado uma vez.')) void launch('bonus', 1); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
-                      <span>Bônus buy-in ({money(state.tournament.bonusValue ?? 0)}{state.tournament.bonusChips ? ` · +${state.tournament.bonusChips.toLocaleString('pt-BR')} fichas` : ''} · concorre ao sorteio)<span className="block text-xs text-[#c7ae7e]">{(state.player?.bonusBuys ?? 0) > 0 ? '✓ Bônus adquirido.' : (state.player?.entries ?? 0) < 1 ? 'Só junto com a entrada, uma única vez.' : 'Opcional · só pode ser comprado uma vez.'}</span></span>
-                    </label>
-                  )}
                   {state.tournament.addonOpen && (state.player?.addons ?? 0) < 1 && state.player?.addonDeclined && (
                     <Button disabled={busy} onClick={() => launch('addon', 1)} variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left border-white/10 bg-white/[.03] px-4 text-white hover:bg-white/8"><Sparkles className="size-4" /> Solicitar add-on ({money(state.tournament.addonValue)}{addonFichas()})</Button>
                   )}

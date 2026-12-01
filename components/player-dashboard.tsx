@@ -1,6 +1,6 @@
 'use client';
 
-import { MyPrizes, type PrizeItem } from '@/components/my-prizes';
+import type { PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { BarChart3, CircleDollarSign, Clock3, ExternalLink, Flag, LoaderCircle, LogOut, Sparkles, Trophy, Tv, UserPlus } from 'lucide-react';
@@ -135,7 +135,6 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
         {error && <div className="mb-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/10 px-4 py-3 text-sm text-[#e5a0a0]">{error}</div>}
 
-        <MyPrizes prizes={state.prizes} />
 
         {!state.tournament ? (
           <div className="panel rounded-[22px] border border-[#c9a45a]/20 px-6 py-12 text-center">
@@ -181,12 +180,6 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     ) : (
                       <>
                         {/* Cada botão só aparece enquanto a ação está disponível. */}
-                        {bonusOffered && (bonusBought || bonusPending) && (
-                          <label className={`flex w-full items-start gap-2 rounded-xl border border-[#e3c578]/30 bg-[#e3c578]/8 p-3 text-sm text-[#f7edcf] ${bonusBought || bonusPending ? '' : 'cursor-pointer'}`}>
-                            <input type="checkbox" checked={bonusBought || bonusPending} disabled={sending || bonusBought || bonusPending} onChange={(e) => { if (e.target.checked && confirm(`Comprar o ${bonusLabel}? Só pode ser comprado uma vez.`)) void sendRequest('bonus'); }} className="mt-0.5 size-4 accent-[#d7b66a]" />
-                            <span>{bonusLabel}<span className="block text-xs text-[#c7ae7e]">{bonusBought ? '✓ Bônus adquirido · você está no sorteio.' : bonusPending ? 'Pedido enviado, aguardando aprovação.' : ''}</span></span>
-                          </label>
-                        )}
                         {/* O add-on é a última compra: depois de pedido ou feito, some a reentrada. */}
                         {state.tournament.rebuyOpen && allowsReentry(state.tournament.type) && buyinsLeft !== 0 && state.player.addons < 1 && !pendingKinds.has('addon') && (pendingKinds.has('reentry')
                           ? <span className="flex items-center gap-2 text-sm text-[#e3c578]"><Clock3 className="size-4" /> Reentrada solicitada, aguardando aprovação.</span>

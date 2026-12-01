@@ -47,6 +47,12 @@ function breakChime() {
   void playTones([[784, 0], [659.25, 0.45], [523.25, 0.9]].map(([frequency, at]) => ({ frequency, at, length: 1.4, volume: 0.3 })));
 }
 
+// Sorteio: um "tique" a cada nome que passa e uma fanfarra na revelação.
+function raffleTick() { void playTones([{ frequency: 1046.5, at: 0, length: 0.06, volume: 0.18, type: 'triangle' as OscillatorType }]); }
+function raffleFanfare() {
+  void playTones([[523.25, 0], [659.25, 0.16], [783.99, 0.32], [1046.5, 0.5], [783.99, 0.78], [1046.5, 0.94]].map(([frequency, at], i) => ({ frequency, at, length: i >= 3 ? 0.9 : 0.2, volume: 0.28, type: 'triangle' as OscillatorType })));
+}
+
 function beep() {
   void playTones([0, 0.35, 0.7].map((at) => ({ frequency: 880, at, length: 0.3, volume: 0.25, type: 'square' as OscillatorType })));
 }
@@ -90,6 +96,32 @@ export function DisplayBoard() {
   const pool = useMemo(() => state?.tournament ? netPrizePool(prizePool(state.tournament, state.players, state.transactions), state.tournament) : 0, [state]);
   const clock = state?.tournament ? clockAt(state.tournament, now + serverOffset) : null;
 
+  // Sorteio ao vivo: quando sai um novo resultado, os apelidos giram na tela (desacelerando) e o ganhador é revelado com fanfarra.
+  const lastRaffle = useRef<number | null | undefined>(undefined);
+  const [raffleShow, setRaffleShow] = useState<{ item: string; winner: string; name: string; done: boolean } | null>(null);
+  useEffect(() => {
+    const t = state?.tournament; if (!t) return;
+    const at = t.raffleAt ?? null;
+    const first = lastRaffle.current === undefined;
+    lastRaffle.current = at;
+    if (first || !at || !t.raffleWinner || Date.now() + serverOffset - at > 60_000) return;
+    const names = state!.players.filter((p) => (p.bonusBuys ?? 0) > 0).map((p) => p.nickname || p.name);
+    const pool = names.length > 1 ? names : [t.raffleWinner, '…'];
+    const item = t.raffleItem || 'Brinde';
+    const timers: number[] = [];
+    let elapsed = 0; let step = 0;
+    // ~5 segundos: começa rápido (70 ms) e vai freando.
+    while (elapsed < 5000) {
+      const delay = 70 + Math.round((elapsed / 5000) ** 2 * 380);
+      elapsed += delay; const name = pool[step % pool.length]; step += 1;
+      timers.push(window.setTimeout(() => { setRaffleShow({ item, winner: t.raffleWinner!, name, done: false }); if (soundOn) raffleTick(); }, elapsed));
+    }
+    timers.push(window.setTimeout(() => { setRaffleShow({ item, winner: t.raffleWinner!, name: t.raffleWinner!, done: true }); if (soundOn) raffleFanfare(); }, elapsed + 250));
+    timers.push(window.setTimeout(() => setRaffleShow(null), elapsed + 15_000));
+    setRaffleShow({ item, winner: t.raffleWinner, name: pool[0], done: false });
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [state?.tournament?.raffleAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Alerta sonoro quando o nível muda (navegadores só liberam som depois de um clique na tela).
   // Entrar no intervalo toca o carrilhão; o alerta oficial toca quando o jogo começa ou volta.
   useEffect(() => {
@@ -125,9 +157,19 @@ export function DisplayBoard() {
   return (
     <main className={`display-bg relative isolate min-h-screen p-5 text-[#f0e1b5] lg:p-8 ${isBreak ? 'break-mode' : ''}`}>
       <BreakLayer fixed active={isBreak} background={BREAK_LAYER.page} />
+      {raffleShow && (
+        <div role="status" aria-live="assertive" onClick={() => raffleShow.done && setRaffleShow(null)} className="fixed inset-0 z-50 grid place-items-center bg-[#020b08]/85 p-6 text-center backdrop-blur-md">
+          {raffleShow.done && <div aria-hidden className="raffle-confetti pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 40 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.12}s`, background: ['#e3c578', '#65d19e', '#f7edcf', '#c9a45a'][i % 4] }} />)}</div>}
+          <div>
+            <p className="text-sm font-bold uppercase tracking-[.3em] text-[#8fdcb5] lg:text-lg">🎁 Sorteio · {raffleShow.item}</p>
+            <p key={raffleShow.name + String(raffleShow.done)} className={`mt-6 font-heading font-bold ${raffleShow.done ? 'raffle-reveal text-6xl text-[#f7edcf] drop-shadow-[0_0_40px_rgb(227_197_120/60%)] lg:text-9xl' : 'raffle-roll text-5xl text-[#c7d2cd] lg:text-8xl'}`}>{raffleShow.name}</p>
+            {raffleShow.done && <p className="raffle-reveal mt-6 text-xl text-[#e3c578] lg:text-3xl">ganhou {raffleShow.item}!</p>}
+          </div>
+        </div>
+      )}
       {state.tournament.raffleWinner && state.tournament.raffleAt && now + serverOffset - state.tournament.raffleAt < 3 * 60 * 1000 && (
         <div role="status" className="mx-auto mb-5 max-w-[1700px] rounded-[24px] border-2 border-[#65d19e]/60 bg-[linear-gradient(135deg,rgb(101_209_158/22%),rgb(101_209_158/6%))] p-6 text-center shadow-[0_0_40px_rgb(101_209_158/20%)]">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8fdcb5]">🎁 Sorteio do brinde</p>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8fdcb5]">🎁 Sorteio{state.tournament.raffleItem ? `: ${state.tournament.raffleItem}` : ' do brinde'}</p>
           <p className="mt-2 font-heading text-4xl font-bold text-[#f7edcf] lg:text-6xl">{state.tournament.raffleWinner}</p>
           <p className="mt-2 text-sm text-[#c7d2cd]">Entre quem comprou o bônus buy-in</p>
         </div>

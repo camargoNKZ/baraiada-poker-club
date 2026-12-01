@@ -2,7 +2,7 @@
 import { DEFAULT_MAX_BUYINS, normalizeType, TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 
 import { Sparkles, X } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { defaultPercentages, money, percentagesTotal, type TournamentTemplate } from '@/lib/tournament';
 
 const fieldClass = 'mt-2 h-10 w-full rounded-xl border border-white/10 bg-[#081f18] px-3 text-sm text-white outline-none placeholder:text-[#526960] focus:border-[#d7b66a]/60';
@@ -24,6 +24,31 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
     entryValue: reais(template?.entryValue ?? 5000), reentryValue: reais(template?.reentryValue ?? 5000), addonValue: reais(template?.addonValue ?? 3000),
     pixKey: template?.pixKey ?? '', prizeBonus: '', prizeBonusNote: '', bonusValue: '', timeChip: '', topSpenderChips: '', startsAt: '', rakeEnabled: template?.rakeEnabled ?? false, rakePercent: template?.rakePercent ? String(template.rakePercent) : '',
   });
+  // Modelos de torneio salvos: escolher um preenche o formulário e leva junto as fichas e a estrutura de blinds.
+  type Model = { id: number; name: string; config: Record<string, unknown> };
+  const [models, setModels] = useState<Model[]>([]);
+  const [modelId, setModelId] = useState('');
+  const [modelExtras, setModelExtras] = useState<Record<string, unknown>>({});
+  useEffect(() => { void fetch('/api/tournament-models', { cache: 'no-store' }).then((r) => r.json()).then((d: { models?: Model[] }) => setModels(d.models ?? [])).catch(() => undefined); }, []);
+  function applyModel(id: string) {
+    setModelId(id);
+    const m = models.find((x) => String(x.id) === id);
+    if (!m) { setModelExtras({}); return; }
+    const c = m.config; const num = (v: unknown) => Number(v) || 0; const opt = (v: unknown) => (num(v) ? String(num(v)) : '');
+    setForm((f) => ({ ...f, name: String(c.name ?? m.name), type: normalizeType(String(c.type ?? '')) as string, maxBuyins: String(c.maxBuyins ?? DEFAULT_MAX_BUYINS),
+      entryValue: reais(num(c.entryValue)), reentryValue: reais(num(c.reentryValue)), addonValue: reais(num(c.addonValue)),
+      bonusValue: num(c.bonusValue) ? reais(num(c.bonusValue)) : '', timeChip: opt(c.timeChip), topSpenderChips: opt(c.topSpenderChips),
+      pixKey: String(c.pixKey ?? ''), prizeBonus: num(c.prizeBonus) ? reais(num(c.prizeBonus)) : '', prizeBonusNote: String(c.prizeBonusNote ?? ''),
+      rakeEnabled: Boolean(c.rakeEnabled), rakePercent: num(c.rakePercent) ? String(num(c.rakePercent)) : '' }));
+    if (Array.isArray(c.payoutPercentages) && c.payoutPercentages.length) setPercentages(c.payoutPercentages.map(String));
+    setModelExtras({ levels: c.levels, startingStack: c.startingStack, addonChips: c.addonChips, reentryChips: c.reentryChips, bonusChips: c.bonusChips });
+  }
+  async function deleteModel() {
+    const m = models.find((x) => String(x.id) === modelId);
+    if (!m || !confirm(`Apagar o modelo "${m.name}"?`)) return;
+    const d = await fetch(`/api/tournament-models?id=${m.id}`, { method: 'DELETE' }).then((r) => r.json()) as { models?: Model[] };
+    setModels(d.models ?? []); setModelId(''); setModelExtras({});
+  }
   const [percentages, setPercentages] = useState<string[]>((template?.payoutPercentages?.length ? template.payoutPercentages : defaultPercentages(3)).map(String));
 
   const numbers = percentages.map((v) => Number(v) || 0);
@@ -36,6 +61,7 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
     event.preventDefault();
     if (!canSubmit) return;
     onSubmit({
+      ...modelExtras,
       name: form.name.trim(), type: form.type, maxBuyins: Number(form.maxBuyins) || DEFAULT_MAX_BUYINS,
       entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100),
       pixKey: form.pixKey.trim(), prizeBonus: Math.round(Number(form.prizeBonus) * 100) || 0, prizeBonusNote: form.prizeBonusNote.trim(), bonusValue: Math.round(Number(form.bonusValue) * 100) || 0, timeChip: Math.round(Number(form.timeChip)) || 0, topSpenderChips: Math.round(Number(form.topSpenderChips)) || 0, startsAt: fromLocalInput(form.startsAt) ?? 0, rakeEnabled: form.rakeEnabled, rakePercent: form.rakeEnabled ? Number(form.rakePercent) : 0,
@@ -52,6 +78,11 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
           <button type="button" aria-label="Fechar" onClick={onCancel} className="grid size-8 shrink-0 place-items-center rounded-full border border-white/8 text-[#8da79e] hover:text-white"><X className="size-4" /></button>
         </div>
 
+        {models.length > 0 && <div className="mb-5 flex flex-wrap items-end gap-2 rounded-xl border border-[#d7b66a]/25 bg-[#d7b66a]/6 p-3">
+          <label className={`min-w-0 flex-1 ${labelClass}`}>Começar de um modelo<select className={fieldClass} value={modelId} onChange={(e) => applyModel(e.target.value)}><option value="">— Sem modelo —</option>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          {modelId && <button type="button" onClick={() => void deleteModel()} className="h-10 text-xs text-[#e5a0a0] underline">Apagar modelo</button>}
+          {modelId && <p className="w-full text-[11px] text-[#8da79e]">Valores, premiação, fichas e estrutura de blinds vêm do modelo. Ajuste a data e o que mais precisar.</p>}
+        </div>}
         <div className="grid gap-4 sm:grid-cols-3">
           <label className={`sm:col-span-2 ${labelClass}`}>Nome do torneio *<input required autoFocus maxLength={80} placeholder="Ex.: Main Event de Dezembro" className={fieldClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className={labelClass}>Tipo<select className={fieldClass} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TOURNAMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>{form.type === 'Reentrada limitada' && <label className={labelClass}>Limite de entradas + reentradas<input type="number" min="2" max="20" className={fieldClass} value={form.maxBuyins || ''} onChange={(e) => setForm({ ...form, maxBuyins: e.target.value })} /></label>}<p className="text-[11px] text-[#8da79e] sm:col-span-full">{typeDescription(form.type || '', Number(form.maxBuyins) || null)}. A entrada ou reentrada dupla conta como 2.</p>
