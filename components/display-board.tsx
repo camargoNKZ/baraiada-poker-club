@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTournamentState } from '@/hooks/use-tournament-state';
 import { clockAt, formatClock, levelsOf } from '@/lib/blinds';
 import { bubbleSavesOf, money, netPrizePool, prizePool, prizeTable } from '@/lib/tournament';
+import { topSpenderState } from '@/lib/top-spender';
 import { PushToggle } from '@/components/push-toggle';
 import { keepScreenOn, playSound, playTones, preloadSound, releaseScreen, unlockSound } from '@/lib/sound';
 
@@ -116,6 +117,8 @@ export function DisplayBoard() {
   const toMoney = active.length - paidPlaces;
   const current = clock!;
   const isBreak = current.level.kind === 'break';
+  const topInfo = topSpenderState(state.tournament, state.players, state.transactions, now + serverOffset);
+  const topWinner = topInfo?.ready ? { names: topInfo.ids.map((id) => { const p = state.players.find((x) => x.id === id); return p ? (p.nickname || p.name) : ''; }).filter(Boolean).join(' · '), chips: topInfo.chips, count: topInfo.ids.length } : null;
   const levels = levelsOf(state.tournament);
   const upcoming = levels.slice(current.index + 1, current.index + 7);
   const upcomingNumbers = upcoming.reduce<number[]>((acc, level) => [...acc, (acc.at(-1) ?? current.levelNumber) + (level.kind === 'level' ? 1 : 0)], []);
@@ -127,6 +130,13 @@ export function DisplayBoard() {
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8fdcb5]">🎁 Sorteio do brinde</p>
           <p className="mt-2 font-heading text-4xl font-bold text-[#f7edcf] lg:text-6xl">{state.tournament.raffleWinner}</p>
           <p className="mt-2 text-sm text-[#c7d2cd]">Entre quem comprou o bônus buy-in</p>
+        </div>
+      )}
+      {isBreak && topWinner && (
+        <div role="status" className="mx-auto mb-5 max-w-[1700px] rounded-[24px] border-2 border-[#e3c578]/60 bg-[linear-gradient(135deg,rgb(227_197_120/22%),rgb(227_197_120/6%))] p-6 text-center shadow-[0_0_40px_rgb(227_197_120/18%)]">
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#e3c578]">💰 Prêmio do maior investimento</p>
+          <p className="mt-2 font-heading text-4xl font-bold text-[#f7edcf] lg:text-6xl">{topWinner.names}</p>
+          <p className="mt-2 text-lg text-[#f0e1b5]">ganha <strong>+{n(topWinner.chips)} fichas</strong>{topWinner.count > 1 ? ' cada' : ''}</p>
         </div>
       )}
       <header className="mx-auto mb-5 flex max-w-[1700px] flex-wrap items-center justify-between gap-3 border-b border-[#c9a45a]/20 pb-5">

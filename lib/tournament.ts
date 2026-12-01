@@ -11,7 +11,7 @@ export type Tournament = {
   pixKey: string; // chave Pix que recebe os pagamentos do torneio
   bubbleSaves?: number[];
   prizeBonus?: number; prizeBonusNote?: string;
-  reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; timeChip?: number | null; // stack da reentrada; bônus buy-in (valor e fichas)
+  reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; timeChip?: number | null; topSpenderChips?: number | null; topSpenderPlayerIds?: number[]; topSpenderDeliveredAt?: number | null; // stack da reentrada; bônus buy-in (valor e fichas)
   startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;

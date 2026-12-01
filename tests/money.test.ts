@@ -136,3 +136,15 @@ test('bônus buy-in entra no prêmio como as outras compras', () => {
   const list = [tx({ totalAmount: 2000 }), tx({ id: 2, kind: 'bonus', totalAmount: 1500 }), tx({ id: 3, kind: 'reentry', totalAmount: 2500 })];
   assert.equal(prizePool(t, [], list), 6000);
 });
+
+import { topSpender } from '@/lib/top-spender';
+
+test('maior investimento: quem mais comprou; só liberado quando todos pagaram', () => {
+  const list = [tx({ totalAmount: 5000 }), tx({ id: 2, kind: 'reentry', totalAmount: 5000 }), tx({ id: 3, playerId: 2, totalAmount: 5000 }), tx({ id: 4, kind: 'payment', totalAmount: -10000 })];
+  const r = topSpender([{ id: 1 }, { id: 2 }], list)!;
+  assert.deepEqual(r.ids, [1]); assert.equal(r.amount, 10000); assert.equal(r.allPaid, false);
+  const paid = topSpender([{ id: 1 }, { id: 2 }], [...list, tx({ id: 5, playerId: 2, kind: 'payment', totalAmount: -5000 })])!;
+  assert.equal(paid.allPaid, true);
+  const tie = topSpender([{ id: 1 }, { id: 2 }], [tx({}), tx({ id: 2, playerId: 2 })])!;
+  assert.deepEqual(tie.ids, [1, 2]);
+});

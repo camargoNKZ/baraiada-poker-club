@@ -3,6 +3,7 @@
 import { Check, Coins, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { buildStack, DEFAULT_CHIPS } from '@/lib/chips';
+import { topSpenderState } from '@/lib/top-spender';
 import type { FinancialTransaction, Player, Tournament } from '@/lib/tournament';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -20,9 +21,10 @@ export function chipsFor(tx: Pick<FinancialTransaction, 'kind' | 'quantity' | 't
 }
 
 // Entrega de fichas (aba Ao vivo, Financeiro): o que cada jogador ainda tem para receber, compra por compra.
-export function ChipsDeliveryPanel({ tournament, players, transactions, saving, onDeliver }: {
+export function ChipsDeliveryPanel({ tournament, players, transactions, saving, onDeliver, onTopSpender }: {
   tournament: Tournament; players: Player[]; transactions: FinancialTransaction[]; saving: boolean;
   onDeliver: (transactionId: number, delivered: boolean) => Promise<boolean>;
+  onTopSpender?: (playerIds: number[], delivered: boolean) => Promise<boolean>;
 }) {
   const [chips, setChips] = useState<number[]>(DEFAULT_CHIPS);
   const [showDone, setShowDone] = useState(false);
@@ -44,6 +46,7 @@ export function ChipsDeliveryPanel({ tournament, players, transactions, saving, 
     row.bought += t.chips; if (t.chipsDeliveredAt) row.delivered += t.chips;
     return map.set(t.playerId, row);
   }, new Map<number, { playerId: number; bought: number; delivered: number }>()).values()).sort((a, b) => (b.bought - b.delivered) - (a.bought - a.delivered) || nick(a.playerId).localeCompare(nick(b.playerId)));
+  const top = topSpenderState(tournament, players, transactions);
   const missingConfig = !tournament.startingStack;
 
   return (
@@ -65,6 +68,15 @@ export function ChipsDeliveryPanel({ tournament, players, transactions, saving, 
             <button type="button" disabled={saving} onClick={() => void deliverGroup(g.items.map((t) => t.id))} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#65d19e] px-5 text-sm font-bold text-[#062b16] hover:bg-[#7fe0b0] disabled:opacity-50"><Check className="size-4" /> Entregue</button>
           </div>;
         })}
+        {top?.ready && !top.delivered && onTopSpender && <div className="flex flex-col gap-2 bg-[#65d19e]/6 px-5 py-3 sm:flex-row sm:items-center sm:px-6">
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold text-white">{top.ids.map(nick).join(', ')} <span className="ml-1 text-sm font-normal text-[#c7ae7e]">💰 Prêmio do maior investimento · gastou R$ {(top.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-[#e3c578]">{fmt(top.chips)} fichas{top.ids.length > 1 ? ' para cada' : ''}</p>
+          </div>
+          <button type="button" disabled={saving} onClick={() => void onTopSpender(top.ids, true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#65d19e] px-5 text-sm font-bold text-[#062b16] hover:bg-[#7fe0b0] disabled:opacity-50"><Check className="size-4" /> Entregue</button>
+        </div>}
+        {top && !top.ready && !top.delivered && <p className="px-5 py-2 text-xs text-[#8da79e] sm:px-6">💰 Prêmio do maior investimento ({fmt(top.chips)} fichas): liberado no intervalo, quando todos tiverem pago.</p>}
+        {top?.delivered && onTopSpender && <p className="flex items-center gap-2 px-5 py-2 text-xs text-[#8da79e] sm:px-6">💰 Prêmio do maior investimento entregue a {top.ids.map(nick).join(', ')}.<button type="button" disabled={saving} onClick={() => void onTopSpender([], false)} className="inline-flex items-center gap-1 text-[#a48e6a] underline hover:text-white"><Undo2 className="size-3" /> desfazer</button></p>}
         {!pending.length && <p className="px-6 py-6 text-center text-sm text-[#60786f]">Nenhuma ficha pendente de entrega.</p>}
       </div>
       {summary.length > 0 && <div className="border-t border-white/8 px-5 py-4 sm:px-6">

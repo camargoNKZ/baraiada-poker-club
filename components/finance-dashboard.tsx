@@ -28,7 +28,7 @@ export function FinanceDashboard() {
         ].map((c) => <article key={c.label} className="metric-card rounded-[18px] border border-white/8 p-4 sm:p-5"><div className="flex items-start justify-between"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#789087]">{c.label}</p><c.icon className="size-4 text-[#d7b66a]" /></div><p className={`mt-3 text-lg font-semibold sm:text-2xl ${c.color}`}>{c.value}</p></article>)}
       </section>
       <div id="solicitacoes" className="scroll-mt-[90px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>
-      <div id="fichas" className="scroll-mt-[90px]"><ChipsDeliveryPanel tournament={state.tournament} players={state.players} transactions={state.transactions} saving={saving} onDeliver={(transactionId, delivered) => mutate({ action: 'deliverChips', transactionId, delivered })} /></div>
+      <div id="fichas" className="scroll-mt-[90px]"><ChipsDeliveryPanel tournament={state.tournament} players={state.players} transactions={state.transactions} saving={saving} onDeliver={(transactionId, delivered) => mutate({ action: 'deliverChips', transactionId, delivered })} onTopSpender={(playerIds, delivered) => mutate({ action: 'deliverTopSpender', playerIds, delivered })} /></div>
     </div>
   );
 }

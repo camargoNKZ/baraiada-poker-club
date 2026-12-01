@@ -22,7 +22,7 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
   const [form, setForm] = useState({
     name: template?.name ?? '', type: normalizeType(template?.type) as string, maxBuyins: String(template?.maxBuyins ?? DEFAULT_MAX_BUYINS),
     entryValue: reais(template?.entryValue ?? 5000), reentryValue: reais(template?.reentryValue ?? 5000), addonValue: reais(template?.addonValue ?? 3000),
-    pixKey: template?.pixKey ?? '', prizeBonus: '', prizeBonusNote: '', bonusValue: '', timeChip: '', startsAt: '', rakeEnabled: template?.rakeEnabled ?? false, rakePercent: template?.rakePercent ? String(template.rakePercent) : '',
+    pixKey: template?.pixKey ?? '', prizeBonus: '', prizeBonusNote: '', bonusValue: '', timeChip: '', topSpenderChips: '', startsAt: '', rakeEnabled: template?.rakeEnabled ?? false, rakePercent: template?.rakePercent ? String(template.rakePercent) : '',
   });
   const [percentages, setPercentages] = useState<string[]>((template?.payoutPercentages?.length ? template.payoutPercentages : defaultPercentages(3)).map(String));
 
@@ -38,7 +38,7 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
     onSubmit({
       name: form.name.trim(), type: form.type, maxBuyins: Number(form.maxBuyins) || DEFAULT_MAX_BUYINS,
       entryValue: Math.round(Number(form.entryValue) * 100), reentryValue: Math.round(Number(form.reentryValue) * 100), addonValue: Math.round(Number(form.addonValue) * 100),
-      pixKey: form.pixKey.trim(), prizeBonus: Math.round(Number(form.prizeBonus) * 100) || 0, prizeBonusNote: form.prizeBonusNote.trim(), bonusValue: Math.round(Number(form.bonusValue) * 100) || 0, timeChip: Math.round(Number(form.timeChip)) || 0, startsAt: fromLocalInput(form.startsAt) ?? 0, rakeEnabled: form.rakeEnabled, rakePercent: form.rakeEnabled ? Number(form.rakePercent) : 0,
+      pixKey: form.pixKey.trim(), prizeBonus: Math.round(Number(form.prizeBonus) * 100) || 0, prizeBonusNote: form.prizeBonusNote.trim(), bonusValue: Math.round(Number(form.bonusValue) * 100) || 0, timeChip: Math.round(Number(form.timeChip)) || 0, topSpenderChips: Math.round(Number(form.topSpenderChips)) || 0, startsAt: fromLocalInput(form.startsAt) ?? 0, rakeEnabled: form.rakeEnabled, rakePercent: form.rakeEnabled ? Number(form.rakePercent) : 0,
       payoutPercentages: numbers,
     });
   }
@@ -58,6 +58,7 @@ export function NewTournamentForm({ template, saving, error, onCancel, onSubmit 
           {([['entryValue', 'Entrada (R$)'], ['reentryValue', 'Reentrada (R$)'], ['addonValue', 'Add-on (R$)']] as const).map(([key, label]) => <label key={key} className={labelClass}>{label}<input required type="number" min="0" step="0.01" className={fieldClass} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
 <label className={` ${labelClass}`}>Bônus buy-in (R$)<input type="number" min="0" step="0.01" placeholder="Sem bônus" className={fieldClass} value={form.bonusValue || ''} onChange={(e) => setForm({ ...form, bonusValue: e.target.value })} /></label>
             <label className={` ${labelClass}`}>Time chip (fichas)<input type="number" min="0" step="100" placeholder="Sem time chip" className={fieldClass} value={form.timeChip || ''} onChange={(e) => setForm({ ...form, timeChip: e.target.value })} /><span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#8da79e]">Fichas extras para quem fizer a entrada ainda no 1º nível.</span></label>
+            <label className={` ${labelClass}`}>Prêmio do maior investimento (fichas)<input type="number" min="0" step="100" placeholder="Sem prêmio" className={fieldClass} value={form.topSpenderChips || ''} onChange={(e) => setForm({ ...form, topSpenderChips: e.target.value })} /><span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#8da79e]">Anunciado no painel no intervalo, quando todos tiverem pago.</span></label>
             <label className={` ${labelClass}`}>Data e hora do torneio<input type="datetime-local" className={fieldClass} value={form.startsAt || ''} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></label>
             <label className={` ${labelClass}`}>Incremento na premiação (R$)<input type="number" min="0" step="0.01" placeholder="0" className={fieldClass} value={form.prizeBonus || ''} onChange={(e) => setForm({ ...form, prizeBonus: e.target.value })} /></label>
             <label className={` ${labelClass}`}>De onde vem o incremento<input maxLength={80} placeholder="Ex.: Fundo do anual 2026" className={fieldClass} value={form.prizeBonusNote || ''} onChange={(e) => setForm({ ...form, prizeBonusNote: e.target.value })} /></label>
