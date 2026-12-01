@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleDollarSign, Eye, Wallet, ExternalLink, LogOut, Menu, Settings2, Trophy, Tv, UserCog, X } from 'lucide-react';
+import { Banknote, CircleDollarSign, Eye, Wallet, ExternalLink, LogOut, Menu, Settings2, Trophy, Tv, UserCog, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -12,6 +12,7 @@ type NavItem = { href: string; label: string; icon: typeof Settings2; external?:
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/controle', label: 'Controle', icon: Settings2 },
+  { href: '/controle/financeiro', label: 'Financeiro', icon: Banknote, requires: 'finance' as const },
   { href: '/controle/fechamento', label: 'Fechamento', icon: Wallet, requires: 'finance' as const },
   { href: '/controle/admins', label: 'Equipe', icon: UserCog, requires: 'admin' as const },
   { href: '/controle/meu-jogo', label: 'Meu Jogo', icon: CircleDollarSign },
@@ -21,7 +22,7 @@ const NAV_ITEMS: NavItem[] = [
 
 const VIEW_LABEL: Record<ViewAs, string> = { admin: 'Administrador', dealer: 'Dealer', financeiro: 'Financeiro' };
 // Telas que existem para todos os cargos: dá para navegar entre elas mantendo o "Ver como".
-const PREVIEW_PAGES = ['/controle', '/controle/fechamento', '/controle/meu-jogo'];
+const PREVIEW_PAGES = ['/controle', '/controle/financeiro', '/controle/fechamento', '/controle/meu-jogo'];
 
 export function SiteHeader({ adminEmail, permissions, viewAs = 'admin', canPreview = false }: { adminEmail?: string; permissions?: Permissions; viewAs?: ViewAs; canPreview?: boolean } = {}) {
   const navItems = NAV_ITEMS.filter((item) => !item.requires || permissions?.[item.requires]);
