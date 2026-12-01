@@ -201,7 +201,7 @@ export async function POST(request: Request) {
       audit = { tournamentId: current.id, action: delivered ? 'deliverChips' : 'undeliverChips', summary: `${delivered ? 'Entregou' : 'Desfez a entrega de'} fichas (${KIND_LABEL[tx.data.kind] ?? tx.data.kind}) de ${await playerName(db, Number(tx.data.player_id))}` };
     } else if (action === 'raffle') {
       // Sorteio do brinde: só entre quem comprou o bônus buy-in (qualquer status). Sorteio com gerador criptográfico.
-      const eligible = await db.from('players').select('id, name, profile_id').eq('tournament_id', current.id).gt('bonus_buys', 0);
+      const eligible = await db.from('players').select('id, name, nickname, profile_id').eq('tournament_id', current.id).gt('bonus_buys', 0);
       if (eligible.error) throw eligible.error;
       const previous = Array.isArray(activeRow.raffle_results) ? (activeRow.raffle_results as { item: string; winner: string; playerId: number; at: number }[]) : [];
       const item = String(body.item ?? '').trim().slice(0, 60) || `Brinde ${previous.length + 1}`;
@@ -210,7 +210,9 @@ export async function POST(request: Request) {
       const list = (eligible.data ?? []).filter((p) => body.allowRepeat === true || !won.has(Number(p.id)));
       if (!(eligible.data ?? []).length) return Response.json({ error: 'Ninguém comprou o bônus buy-in ainda: não há participantes para o sorteio.' }, { status: 400 });
       if (!list.length) return Response.json({ error: 'Todos os participantes já ganharam um item. Marque "pode ganhar de novo" para sortear entre todos.' }, { status: 400 });
-      const winner = list[randomInt(list.length)];
+      const picked = list[randomInt(list.length)];
+      // Apelido no lugar do nome (o nome só se não houver apelido).
+      const winner = { ...picked, name: String(picked.nickname || picked.name) };
       const at = Date.now();
       const results = [...previous, { item, winner: String(winner.name), playerId: Number(winner.id), at }];
       const result = await db.from('tournaments').update({ raffle_winner: winner.name, raffle_item: item, raffle_at: at, raffle_results: results }).eq('id', current.id); if (result.error) throw result.error;
