@@ -87,6 +87,14 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
   const bubbleDecision = Boolean(state?.tournament) && !rebuyOpen && activePlayers > 1 && activePlayers <= awards.length + 2 && (activePlayers > awards.length || savesNow.length > 0 || Boolean(state?.bubble));
   const registeredPlayers = state?.players.filter((item) => item.status === 'registered').length ?? 0;
 
+  // Salva o torneio em andamento (já salvo) como modelo para os próximos.
+  async function saveAsModel() {
+    const name = prompt('Nome do modelo:', state?.tournament?.name ?? '');
+    if (name === null) return;
+    const r = await fetch('/api/tournament-models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const d = await r.json().catch(() => ({})) as { error?: string };
+    setSaveNote(r.ok ? `Modelo "${name || state?.tournament?.name}" salvo. Ele aparece em “Começar novo torneio”.` : (d.error || 'Não foi possível salvar o modelo.'));
+  }
   // Um único "Salvar alterações" na aba Configuração: torneio, estrutura de blinds e fichas.
   const blindsSave = useRef<SaveHandle | null>(null);
   const chipsSave = useRef<SaveHandle | null>(null);
@@ -284,6 +292,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       </section>
       {can.admin && <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#d7b66a]/25 bg-[#120e0b]/95 px-4 py-3 shadow-[0_12px_30px_rgb(0_0_0/40%)] backdrop-blur">
         {saveNote && <p className="mr-auto text-xs text-[#d7b66a]">{saveNote}</p>}
+        <Button type="button" variant="outline" disabled={saving} onClick={() => void saveAsModel()} className="h-11 border-[#d7b66a]/40 bg-transparent px-5 text-[#f0e1b5] hover:bg-[#d7b66a]/10">Salvar como modelo</Button>
         <Button type="button" disabled={saving} onClick={() => void saveAll()} className="h-11 bg-[#d7b66a] px-6 font-bold text-[#14251e] hover:bg-[#e5c779]"><Save className="size-4" /> Salvar alterações</Button>
       </div>}
       </>}
