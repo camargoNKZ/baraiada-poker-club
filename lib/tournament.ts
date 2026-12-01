@@ -30,6 +30,7 @@ export type Player = {
 };
 
 export type FinancialTransaction = {
+  chipsDeliveredAt?: number | null;
   id: number; playerId: number; kind: string; quantity: number; unitAmount: number;
   totalAmount: number; paymentMethod: string; note: string; createdAt: number; voidedAt: number | null;
 };

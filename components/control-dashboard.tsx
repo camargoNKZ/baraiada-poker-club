@@ -6,6 +6,7 @@ import { TOURNAMENT_TYPES, typeDescription } from '@/lib/tournament-type';
 import { Button } from '@/components/ui/button';
 import { BubbleSaveCard } from '@/components/bubble-save-card';
 import { ChipsPanel } from '@/components/chips-panel';
+import { ChipsDeliveryPanel } from '@/components/chips-delivery-panel';
 import { RaffleCard } from '@/components/raffle-card';
 import { PaymentClaimsPanel } from '@/components/payment-claims-panel';
 import { RequestsPanel } from '@/components/requests-panel';
@@ -210,6 +211,8 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       {can.admin && bubbleDecision && <BubbleSaveCard place={awards.length + 1} players={activePlayers} paid={awards.length} suggestion={state.tournament.entryValue} saves={bubbleSavesOf(state.tournament)} proposal={state.bubble} saving={saving} onPropose={(amount) => mutate({ action: 'bubblePropose', amount })} onCancel={() => mutate({ action: 'bubbleCancel' })} onUndo={() => mutate({ action: 'removeBubbleSave' })} />}
       {/* Solicitações e pagamentos informados (antes era uma página separada). */}
       {can.finance && <div id="solicitacoes" className="scroll-mt-[136px]"><RequestsPanel embedded /><PaymentClaimsPanel embedded /></div>}
+      {/* Entrega de fichas: o que cada jogador ainda tem para receber. */}
+      {can.finance && <ChipsDeliveryPanel tournament={state.tournament} players={state.players} transactions={state.transactions} saving={saving} onDeliver={(transactionId, delivered) => mutate({ action: 'deliverChips', transactionId, delivered })} />}
       <section id="resumo" className="mb-4 grid scroll-mt-[136px] grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: 'Jogadores ativos', value: String(activePlayers), detail: `${registeredPlayers} aguardando primeira entrada`, icon: Users, color: 'text-white' },
