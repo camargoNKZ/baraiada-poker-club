@@ -1,3 +1,5 @@
+import { notifyFinanceTeam } from '@/lib/push';
+import { buyinBlockedReason } from '@/lib/tournament-type';
 import { proposalView } from '@/lib/bubble';
 import { brl, KIND_LABEL, logAction, playerName, profileName } from '@/lib/audit';
 import { notifyTournamentChange } from '@/lib/realtime';
@@ -73,8 +75,11 @@ async function buildSelfState(db: Db, admin: { id: string; name: string; nicknam
     tournament.addonValue = Math.max(0, tournament.addonValue - supportDiscountFor('addon', tournament.type, tournament.addonValue));
   }
 
+  // Pedidos da própria pessoa (a equipe também passa pela aprovação do Financeiro).
+  const myRequests = tournamentRow ? await db.from('player_requests').select('id, kind, quantity, with_bonus, status, requested_at').eq('tournament_id', tournamentRow.id).eq('profile_id', admin.id).order('requested_at', { ascending: false }).limit(20) : { data: [] };
+  const requests = (myRequests.data ?? []).map((r) => ({ id: Number(r.id), kind: r.kind as string, quantity: Number(r.quantity), withBonus: Boolean(r.with_bonus), status: r.status as string, requestedAt: Number(r.requested_at) }));
   const bubble = tournamentRow && player ? await proposalView(db, Number(tournamentRow.id), Number(player.id)) : null;
-  return { bubble,
+  return { requests, bubble,
     profile: { name: admin.name, nickname: admin.nickname, phone: admin.phone, email: admin.email },
     roleLabel,
     tournament,
@@ -198,18 +203,20 @@ export async function POST(request: Request) {
         player = inserted.data;
       }
 
-      const amountMap: Record<string, number> = { entry: tournament.entry_value, reentry: tournament.reentry_value, addon: tournament.addon_value, bonus: tournament.bonus_value ?? 0 };
-      const amount = amountMap[kind];
-      const isSupport = await isSupportProfile(db, admin.id);
-      const discount = isSupport ? supportDiscountFor(kind, String(tournament.type), amount) : 0;
-      const total = Math.max(0, amount * quantity - discount);
-      const note = discount > 0 ? 'Desconto de apoio/dealer aplicado' : '';
-
-      // Validação, lançamento e contador numa única transação no banco.
-      const { error } = await db.rpc('record_purchase', { p_tournament_id: tournament.id, p_player_id: player.id, p_kind: kind, p_quantity: quantity, p_unit_amount: amount, p_total_amount: total, p_note: note });
-      throwIfError(error);
-
-      await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'selfLaunch', summary: `Lançou para si ${KIND_LABEL[kind] ?? kind}${quantity > 1 ? ` ×${quantity}` : ''} (${brl(total)})`, details: { kind, quantity, total } });
+      // Equipe também passa pela aprovação do Financeiro: em vez de lançar, cria a solicitação (como o jogador).
+      if (kind === 'addon' && Number(player.addons) >= 1) return Response.json({ error: 'Você já lançou o add-on deste torneio.' }, { status: 400 });
+      if (Number(player.addons) >= 1) return Response.json({ error: 'Você já fez o add-on: não há mais compras neste torneio.' }, { status: 400 });
+      if ((kind === 'reentry' || kind === 'addon' || kind === 'bonus') && Number(player.entries) < 1) return Response.json({ error: 'Sua entrada precisa ser aprovada antes.' }, { status: 400 });
+      if (kind === 'bonus' && (!(Number(tournament.bonus_value) > 0) || Number(player.bonus_buys ?? 0) >= 1)) return Response.json({ error: 'Bônus indisponível ou já comprado.' }, { status: 400 });
+      const typeBlocked = buyinBlockedReason(tournament.type, tournament.max_buyins, kind, quantity, Number(player.entries), Number(player.reentries));
+      if (typeBlocked) return Response.json({ error: typeBlocked }, { status: 400 });
+      const dup = await db.from('player_requests').select('id').eq('tournament_id', tournament.id).eq('profile_id', admin.id).eq('kind', kind).eq('status', 'pending').limit(1).maybeSingle();
+      if (dup.data) return Response.json({ error: 'Você já tem uma solicitação desse tipo aguardando aprovação.' }, { status: 400 });
+      const withBonus = kind === 'entry' && Boolean(body.withBonus) && Number(tournament.bonus_value) > 0;
+      const inserted = await db.from('player_requests').insert({ tournament_id: tournament.id, profile_id: admin.id, player_id: player.id, kind, quantity: kind === 'addon' || kind === 'bonus' ? 1 : quantity, with_bonus: withBonus, note: '', status: 'pending', requested_at: Date.now() });
+      if (inserted.error) throw inserted.error;
+      await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'createRequest', summary: `Pediu ${(KIND_LABEL[kind] ?? kind).toLowerCase()}${quantity > 1 && kind !== 'addon' && kind !== 'bonus' ? ' dupla' : ''}${withBonus ? ' + bônus' : ''} (equipe, aguardando o Financeiro)` });
+      await notifyFinanceTeam(db, { title: '🙋 Nova solicitação', body: `${admin.nickname || admin.name}: ${(KIND_LABEL[kind] ?? kind).toLowerCase()}${withBonus ? ' + bônus' : ''}`, url: '/controle/financeiro', tag: 'baraiada-solicitacao' });
       await notifyTournamentChange(); return Response.json({ needsProfile: false, ...(await buildSelfState(db, admin)) });
     }
 

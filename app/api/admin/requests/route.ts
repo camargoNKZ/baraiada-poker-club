@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 type Row = Record<string, any>;
 
-async function loadRequests(db: ReturnType<typeof getSupabase>) {
+async function loadRequests(db: ReturnType<typeof getSupabase>, viewerId?: string) {
   const tournamentResult = await db.from('tournaments').select('id').eq('status', 'active').maybeSingle();
   if (tournamentResult.error) throw tournamentResult.error;
   const tournament = tournamentResult.data;
@@ -27,6 +27,12 @@ async function loadRequests(db: ReturnType<typeof getSupabase>) {
   const profilesResult = await db.from('player_profiles').select('user_id, name, nickname, email, phone').in('user_id', profileIds);
   if (profilesResult.error) throw profilesResult.error;
   const profiles = new Map((profilesResult.data ?? []).map((p) => [p.user_id, p]));
+  // Pedidos da equipe (que pode não ter perfil de jogador): nome do cadastro de administrador.
+  const missing = profileIds.filter((id) => !profiles.has(id));
+  if (missing.length) {
+    const admins = await db.from('admin_profiles').select('user_id, name, nickname, email, phone').in('user_id', missing);
+    for (const a of admins.data ?? []) profiles.set(a.user_id, a);
+  }
 
   return rows.map((row: Row) => {
     const profile = profiles.get(row.profile_id);
@@ -35,6 +41,7 @@ async function loadRequests(db: ReturnType<typeof getSupabase>) {
       kind: row.kind,
       quantity: row.quantity,
       withBonus: Boolean(row.with_bonus),
+      mine: Boolean(viewerId) && row.profile_id === viewerId,
       note: row.note,
       status: row.status,
       requestedAt: row.requested_at,
@@ -53,7 +60,7 @@ export async function GET() {
     if (!admin) return Response.json({ error: 'Acesso não autorizado.' }, { status: 401 });
     if (!admin.can.finance) return Response.json({ error: FORBIDDEN_MESSAGE }, { status: 403 });
     const db = getSupabase();
-    return Response.json({ requests: await loadRequests(db) });
+    return Response.json({ requests: await loadRequests(db, admin!.id) });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Erro ao carregar solicitações.' }, { status: 500 });
   }
@@ -75,6 +82,8 @@ export async function POST(request: Request) {
     if (reqResult.error) throw reqResult.error;
     const req = reqResult.data;
     if (!req || req.status !== 'pending') return Response.json({ error: 'Solicitação não encontrada ou já resolvida.' }, { status: 400 });
+    // Ninguém aprova (ou recusa) o próprio pedido: outra pessoa do Financeiro ou outro administrador resolve.
+    if (req.profile_id === admin.id) return Response.json({ error: 'Esta solicitação é sua: outra pessoa do Financeiro ou outro administrador precisa resolver.' }, { status: 403 });
 
     if (action === 'reject') {
       const updated = await db.from('player_requests').update({ status: 'rejected', resolved_at: Date.now(), resolved_by: admin.id }).eq('id', requestId);
@@ -82,7 +91,7 @@ export async function POST(request: Request) {
       await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'rejectRequest', summary: `Recusou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
       await notifyTournamentChange();
       await notifyUsers(db, [req.profile_id], { title: '❌ Solicitação recusada', body: `Sua solicitação de ${(REQ_LABEL[req.kind] ?? req.kind).toLowerCase()} foi recusada. Fale com o financeiro.`, url: '/jogador' });
-      return Response.json({ ok: true, requests: await loadRequests(db) });
+      return Response.json({ ok: true, requests: await loadRequests(db, admin!.id) });
     }
 
     const tournamentResult = await db.from('tournaments').select('*').eq('id', req.tournament_id).maybeSingle();
@@ -155,7 +164,7 @@ export async function POST(request: Request) {
     await logAction(db, { actor: admin, tournamentId: req.tournament_id, action: 'approveRequest', summary: `Aprovou a solicitação de ${REQ_LABEL[req.kind] ?? req.kind}${req.quantity > 1 ? ` ×${req.quantity}` : ''}${req.with_bonus ? ' + bônus buy-in' : ''} de ${await profileName(db, req.profile_id)}`, details: { requestId } });
     await notifyTournamentChange();
     await notifyUsers(db, [req.profile_id], { title: '✅ Solicitação aprovada', body: `Sua ${(REQ_LABEL[req.kind] ?? req.kind).toLowerCase()}${req.quantity > 1 ? ' dupla' : ''} foi aprovada.`, url: '/jogador' });
-    return Response.json({ ok: true, requests: await loadRequests(db) });
+    return Response.json({ ok: true, requests: await loadRequests(db, admin!.id) });
   } catch (error) {
     return errorResponse(error, 'Erro ao processar solicitação.');
   }
