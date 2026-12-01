@@ -20,7 +20,7 @@ const chipCount = (value: unknown) => { const n = Math.round(Number(value)); ret
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleAt: row.raffle_at ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
+  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleItem: row.raffle_item ?? '', raffleResults: Array.isArray(row.raffle_results) ? row.raffle_results : [], raffleAt: row.raffle_at ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
 }
 
 function tournamentToRow(row: typeof defaultTournament) {
@@ -37,7 +37,7 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', raffleRemove: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -203,12 +203,28 @@ export async function POST(request: Request) {
       // Sorteio do brinde: só entre quem comprou o bônus buy-in (qualquer status). Sorteio com gerador criptográfico.
       const eligible = await db.from('players').select('id, name, profile_id').eq('tournament_id', current.id).gt('bonus_buys', 0);
       if (eligible.error) throw eligible.error;
-      const list = eligible.data ?? [];
-      if (!list.length) return Response.json({ error: 'Ninguém comprou o bônus buy-in ainda: não há participantes para o sorteio.' }, { status: 400 });
+      const previous = Array.isArray(activeRow.raffle_results) ? (activeRow.raffle_results as { item: string; winner: string; playerId: number; at: number }[]) : [];
+      const item = String(body.item ?? '').trim().slice(0, 60) || `Brinde ${previous.length + 1}`;
+      // Quem já ganhou um item não concorre aos próximos (salvo se o admin permitir repetir).
+      const won = new Set(previous.map((r) => Number(r.playerId)));
+      const list = (eligible.data ?? []).filter((p) => body.allowRepeat === true || !won.has(Number(p.id)));
+      if (!(eligible.data ?? []).length) return Response.json({ error: 'Ninguém comprou o bônus buy-in ainda: não há participantes para o sorteio.' }, { status: 400 });
+      if (!list.length) return Response.json({ error: 'Todos os participantes já ganharam um item. Marque "pode ganhar de novo" para sortear entre todos.' }, { status: 400 });
       const winner = list[randomInt(list.length)];
-      const result = await db.from('tournaments').update({ raffle_winner: winner.name, raffle_at: Date.now() }).eq('id', current.id); if (result.error) throw result.error;
-      audit = { tournamentId: current.id, action: 'raffle', summary: `Sorteio do brinde entre ${list.length} ${list.length === 1 ? 'participante' : 'participantes'} (bônus buy-in): ${winner.name}` };
-      await notifyUsers(db, list.map((p) => p.profile_id as string), { title: '🎁 Sorteio do brinde', body: `${winner.name} ganhou o brinde!`, url: '/painel', tag: 'baraiada-sorteio' });
+      const at = Date.now();
+      const results = [...previous, { item, winner: String(winner.name), playerId: Number(winner.id), at }];
+      const result = await db.from('tournaments').update({ raffle_winner: winner.name, raffle_item: item, raffle_at: at, raffle_results: results }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'raffle', summary: `Sorteio de "${item}" entre ${list.length} ${list.length === 1 ? 'participante' : 'participantes'} (bônus buy-in): ${winner.name}` };
+      await notifyUsers(db, (eligible.data ?? []).map((p) => p.profile_id as string), { title: `🎁 Sorteio: ${item}`, body: `${winner.name} ganhou ${item}!`, url: '/painel', tag: 'baraiada-sorteio' });
+    } else if (action === 'raffleRemove') {
+      const previous = Array.isArray(activeRow.raffle_results) ? (activeRow.raffle_results as { item: string; winner: string; playerId: number; at: number }[]) : [];
+      const index = Math.round(Number(body.index));
+      const removed = previous[index];
+      if (!removed) return Response.json({ error: 'Sorteio não encontrado.' }, { status: 400 });
+      const results = previous.filter((_, i) => i !== index);
+      const last = results.at(-1);
+      const result = await db.from('tournaments').update({ raffle_results: results, raffle_winner: last?.winner ?? '', raffle_item: last?.item ?? '', raffle_at: last?.at ?? null }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'raffleRemove', summary: `Desfez o sorteio de "${removed.item}" (${removed.winner})` };
     } else if (action === 'bubblePropose') {
       // O admin propõe um valor; os jogadores em jogo votam de forma anônima pelo app.
       const amount = Math.round(Number(body.amount) || 0);

@@ -12,7 +12,7 @@ export type Tournament = {
   bubbleSaves?: number[];
   prizeBonus?: number; prizeBonusNote?: string;
   reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; timeChip?: number | null; topSpenderChips?: number | null; topSpenderPlayerIds?: number[]; topSpenderDeliveredAt?: number | null; // stack da reentrada; bônus buy-in (valor e fichas)
-  startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
+  startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; raffleItem?: string; raffleResults?: { item: string; winner: string; playerId: number; at: number }[]; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;
 };
