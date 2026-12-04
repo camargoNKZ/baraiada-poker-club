@@ -20,6 +20,9 @@ Já tem conta? Use **Entrar** com e-mail e senha.
 
 ---
 
+
+<div class="prints"><figure><img src="prints/01-login.png"><figcaption>Tela de login</figcaption></figure><figure><img src="prints/02-cadastro.png"><figcaption>Criar minha conta</figcaption></figure></div>
+
 ## 2. Instalar o app no celular (recomendado)
 
 O site funciona como aplicativo:
@@ -45,6 +48,9 @@ Na tela **Jogador**, quando houver torneio ativo:
 Se não houver torneio, aparece *"Nenhum torneio ativo no momento"* — confira o ranking enquanto isso.
 
 ---
+
+
+<div class="prints"><figure><img src="prints/03-jogador.png"><figcaption>Torneio ativo: escolha entrada simples ou dupla</figcaption></figure><figure><img src="prints/04-entrada-solicitada.png"><figcaption>Entrada aguardando aprovação</figcaption></figure></div>
 
 ## 4. Pagamento (Pix)
 
@@ -98,12 +104,18 @@ Aba com suas **estatísticas do ano**: torneios jogados, vitórias, pódios, pon
 
 ---
 
+
+<div class="prints"><figure><img src="prints/06-minha-area.png"><figcaption>Minha área</figcaption></figure></div>
+
 ## 7. Painel e Ranking
 
 - **Painel** (`/painel`): é a tela da TV da sala — relógio, blinds, premiação e últimas eliminações. Você pode abrir no celular também. Nos intervalos, o painel fica verde.
 - **Ranking** (`/ranking`): ranking anual por **pontos** (desempate pelo total em prêmios), com **Vitórias**, **Pódios**, **Torneios** e os **Pódios do ano** com foto. Use **Compartilhar** para mandar a imagem do ranking.
 
 ---
+
+
+<div class="prints"><figure><img src="prints/07-ranking.png"><figcaption>Ranking anual</figcaption></figure><figure><img src="prints/08-painel.png"><figcaption>Painel do torneio</figcaption></figure></div>
 
 ## 8. Dúvidas rápidas
 
