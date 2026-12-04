@@ -26,7 +26,7 @@ export function pointsForPosition(position: number) {
 export type Player = {
   id: number; name: string; nickname: string; phone: string; email: string; document: string; notes: string; status: string; entries: number; reentries: number;
   addons: number; chips: number; tableNo: string; eliminatedAt: number | null; createdAt: number; selfEliminated: boolean; farewellMessage: string;
-  bonusBuys?: number;
+  bonusBuys?: number; drawOrder?: number | null; // ordem no sorteio de mesas (posição na mesa)
 };
 
 export type FinancialTransaction = {
