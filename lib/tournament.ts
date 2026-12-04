@@ -12,7 +12,7 @@ export type Tournament = {
   bubbleSaves?: number[];
   prizeBonus?: number; prizeBonusNote?: string;
   reentryChips?: number | null; bonusValue?: number; bonusChips?: number | null; timeChip?: number | null; topSpenderChips?: number | null; topSpenderPlayerIds?: number[]; topSpenderDeliveredAt?: number | null; // stack da reentrada; bônus buy-in (valor e fichas)
-  startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; raffleItem?: string; pauseRequest?: { by: string; reason: string; at: number } | null; raffleResults?: { item: string; winner: string; playerId: number; at: number }[]; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
+  startsAt?: number | null; raffleWinner?: string; raffleAt?: number | null; raffleItem?: string; pauseRequest?: { by: string; reason: string; at: number } | null; seatDrawAt?: number | null; raffleResults?: { item: string; winner: string; playerId: number; at: number }[]; // data/hora do evento; sorteio do bônus // incremento na premiação (ex.: fundo anual), somado depois do rake // valores fixos dos colocados "salvos" além da premiação (4º, 5º...), em centavos
   status: 'active' | 'finished'; finishedAt: number | null; currentLevel: number;
   lastEliminationName: string; lastEliminationAt: number | null; lastEliminationMessage: string;
 };
@@ -39,7 +39,7 @@ export type FinancialTransaction = {
 // Configuração sugerida para o próximo torneio (formulário "Começar novo torneio").
 export type TournamentTemplate = { name: string; type: string; maxBuyins: number | null; startingStack: number | null; addonChips: number | null; entryValue: number; reentryValue: number; addonValue: number; payoutPercentages: number[]; rakeEnabled: boolean; rakePercent: number; pixKey: string; blindLevels: BlindLevel[] };
 
-export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; template?: TournamentTemplate | null ; bubble?: import('@/lib/bubble').BubbleProposal | null };
+export type TournamentState = { tournament: Tournament | null; players: Player[]; transactions: FinancialTransaction[]; serverNow: number; needsNewTournament: boolean; permissions: Permissions | null; isMaster?: boolean; template?: TournamentTemplate | null ; bubble?: import('@/lib/bubble').BubbleProposal | null };
 
 export const defaultTournament: Tournament = {
   id: 1, name: 'Main Event — Clube Paulista', type: 'Reentrada ilimitada', maxBuyins: null, startingStack: null, addonChips: null,

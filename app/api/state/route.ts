@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { notifyUsers } from '@/lib/push';
+import { drawSeats } from '@/lib/seat-draw';
 import { cancelProposal, propose, proposalView } from '@/lib/bubble';
 import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
@@ -20,7 +21,7 @@ const chipCount = (value: unknown) => { const n = Math.round(Number(value)); ret
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleItem: row.raffle_item ?? '', raffleResults: Array.isArray(row.raffle_results) ? row.raffle_results : [], raffleAt: row.raffle_at ?? null, pauseRequest: row.pause_request ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
+  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleItem: row.raffle_item ?? '', raffleResults: Array.isArray(row.raffle_results) ? row.raffle_results : [], raffleAt: row.raffle_at ?? null, pauseRequest: row.pause_request ?? null, seatDrawAt: row.seat_draw_at ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
 }
 
 function tournamentToRow(row: typeof defaultTournament) {
@@ -37,7 +38,7 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', raffleRemove: 'admin', timer: 'admin', dismissPauseRequest: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', raffleRemove: 'admin', timer: 'admin', dismissPauseRequest: 'admin', seatDraw: 'admin', seatHide: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
   addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', requestPause: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
@@ -94,7 +95,7 @@ async function loadState(privateData = false) {
 export async function GET() {
   try {
     const staff = await getAdminUser();
-    return Response.json({ ...(await loadState(Boolean(staff))), permissions: staff?.can ?? null });
+    return Response.json({ ...(await loadState(Boolean(staff))), permissions: staff?.can ?? null, isMaster: Boolean(staff?.isMaster) });
   } catch (error) { return errorResponse(error, 'Erro ao carregar dados.'); }
 }
 
@@ -108,12 +109,13 @@ export async function POST(request: Request) {
     const needed = ACTION_PERMISSION[action];
     if (!needed) return Response.json({ error: 'Ação desconhecida.' }, { status: 400 });
     if (!staff.can[needed]) return Response.json({ error: FORBIDDEN_MESSAGE }, { status: 403 });
+    if ((action === 'seatDraw' || action === 'seatHide') && !staff.isMaster) return Response.json({ error: 'Só o admin master faz o sorteio de mesas.' }, { status: 403 });
     // Cada ação bem-sucedida define `audit` para entrar no histórico.
     let audit: { tournamentId: number | null; action: string; summary: string; details?: Record<string, unknown> } | null = null;
     const respond = async () => {
       if (audit) await logAction(db, { actor: staff, ...audit });
       await notifyTournamentChange();
-      return Response.json({ ...(await loadState(true)), permissions: staff.can });
+      return Response.json({ ...(await loadState(true)), permissions: staff.can, isMaster: staff.isMaster });
     };
 
     if (action === 'newTournament') {
@@ -316,6 +318,25 @@ export async function POST(request: Request) {
     } else if (action === 'dismissPauseRequest') {
       const result = await db.from('tournaments').update({ pause_request: null }).eq('id', current.id); if (result.error) throw result.error;
       audit = { tournamentId: current.id, action: 'dismissPauseRequest', summary: 'Dispensou o pedido de pausa sem pausar' };
+    } else if (action === 'seatDraw') {
+      // Admin master e Pedro Chiarotto sempre na mesa 1; o resto é sorteado entre os jogadores não eliminados.
+      const perTable = Math.min(10, Math.max(2, Math.round(Number(body.perTable) || 9)));
+      const [playersRes, masters, pedro] = await Promise.all([
+        db.from('players').select('id, name, profile_id, status').eq('tournament_id', current.id).neq('status', 'eliminated'),
+        db.from('admin_profiles').select('user_id').eq('is_master', true),
+        db.from('player_profiles').select('user_id').ilike('name', 'pedro chiarotto'),
+      ]);
+      if (playersRes.error) throw playersRes.error;
+      const fixedIds = new Set([...(masters.data ?? []), ...(pedro.data ?? [])].map((r) => r.user_id as string));
+      const list = playersRes.data ?? [];
+      if (!list.length) return Response.json({ error: 'Nenhum jogador registrado para sortear.' }, { status: 400 });
+      const seats = drawSeats(list.filter((p) => p.profile_id && fixedIds.has(p.profile_id)), list.filter((p) => !p.profile_id || !fixedIds.has(p.profile_id)), perTable, (max) => randomInt(max));
+      for (const seat of seats) { const r = await db.from('players').update({ table_no: String(seat.table) }).eq('id', seat.item.id); if (r.error) throw r.error; }
+      const result = await db.from('tournaments').update({ seat_draw_at: Date.now() }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'seatDraw', summary: `Sorteou as mesas: ${seats.length} jogadores em ${Math.max(...seats.map((x) => x.table))} mesas` };
+    } else if (action === 'seatHide') {
+      const result = await db.from('tournaments').update({ seat_draw_at: null }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'seatHide', summary: 'Tirou a lista de mesas do painel' };
     } else if (action === 'finishTournament') {
       const playersResult = await db.from('players').select('*').eq('tournament_id', current.id); if (playersResult.error) throw playersResult.error;
       const players = playersResult.data ?? [];

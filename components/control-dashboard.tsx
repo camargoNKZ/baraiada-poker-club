@@ -17,6 +17,7 @@ import type { Permissions } from '@/lib/admin-auth';
 import { BlindStructureEditor, type SaveHandle } from '@/components/blind-structure-editor';
 import { NewTournamentForm } from '@/components/new-tournament-form';
 import { TournamentClock, useNow } from '@/components/tournament-clock';
+import { SeatDrawCard } from '@/components/seat-draw-card';
 import { clockAt, levelsOf } from '@/lib/blinds';
 import { bubbleSavesOf, defaultPercentages, money, netPrizePool, payoutPercentagesOf, prizeTable, rakeAmount, percentagesTotal, playerAccounting, prizePool } from '@/lib/tournament';
 
@@ -213,6 +214,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
 
       {tab === 'live' || !can.admin ? <>
       <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.admin} canRequestPause={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} onRequestPause={(reason) => void mutate({ action: 'requestPause', reason })} onDismissPause={() => void mutate({ action: 'dismissPauseRequest' })} /></div>
+      {!previewCan && state.isMaster && <SeatDrawCard players={state.players} shown={Boolean(state.tournament.seatDrawAt)} saving={saving} onDraw={(perTable) => void mutate({ action: 'seatDraw', perTable })} onHide={() => void mutate({ action: 'seatHide' })} />}
       {/* Sorteio do brinde entre quem comprou o bônus buy-in. */}
       {can.floor && <QuickEliminate players={state.players} saving={saving} onEliminate={(playerId, reactivate) => mutate({ action: 'eliminate', playerId, active: reactivate })} />}
       {can.admin && (state.tournament.bonusValue ?? 0) > 0 && <RaffleCard participants={state.players.filter((p) => (p.bonusBuys ?? 0) > 0).map((p) => p.nickname || p.name)} results={state.tournament.raffleResults ?? []} saving={saving} onDraw={(item, allowRepeat) => mutate({ action: 'raffle', item, allowRepeat })} onRemove={(index) => mutate({ action: 'raffleRemove', index })} />}
