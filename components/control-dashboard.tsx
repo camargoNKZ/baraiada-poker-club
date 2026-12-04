@@ -212,7 +212,7 @@ export function ControlDashboard({ previewCan }: { previewCan?: Permissions } = 
       </nav>}
 
       {tab === 'live' || !can.admin ? <>
-      <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} /></div>
+      <div id="relogio" className="scroll-mt-[136px]"><TournamentClock tournament={state.tournament} serverOffset={serverOffset} canOperate={can.admin} canRequestPause={can.floor} canFinish={can.admin} saving={saving} onCommand={(command) => void mutate({ action: 'timer', command })} onFinish={finishTournament} onRequestPause={(reason) => void mutate({ action: 'requestPause', reason })} onDismissPause={() => void mutate({ action: 'dismissPauseRequest' })} /></div>
       {/* Sorteio do brinde entre quem comprou o bônus buy-in. */}
       {can.floor && <QuickEliminate players={state.players} saving={saving} onEliminate={(playerId, reactivate) => mutate({ action: 'eliminate', playerId, active: reactivate })} />}
       {can.admin && (state.tournament.bonusValue ?? 0) > 0 && <RaffleCard participants={state.players.filter((p) => (p.bonusBuys ?? 0) > 0).map((p) => p.nickname || p.name)} results={state.tournament.raffleResults ?? []} saving={saving} onDraw={(item, allowRepeat) => mutate({ action: 'raffle', item, allowRepeat })} onRemove={(index) => mutate({ action: 'raffleRemove', index })} />}
