@@ -1,6 +1,7 @@
 'use client';
-import { BubbleVotePrompt } from '@/components/bubble-save-card';
 
+import { BubbleVotePrompt } from '@/components/bubble-save-card';
+import { FarewellRecorder, uploadFarewell } from '@/components/farewell-recorder';
 import type { PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
@@ -38,6 +39,7 @@ export function AdminSelfPlay() {
   const [phone, setPhone] = useState('');
   const [eliminating, setEliminating] = useState(false);
   const [farewell, setFarewell] = useState('');
+  const [farewellAudio, setFarewellAudio] = useState<Blob | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -84,11 +86,13 @@ export function AdminSelfPlay() {
 
   async function reportElimination() {
     setBusy(true); setError('');
-    const response = await fetch('/api/admin/self', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'eliminate', message: farewell }) });
+    let audioPath: string | null = null;
+    try { audioPath = await uploadFarewell(farewellAudio); } catch (e) { setBusy(false); setError(e instanceof Error ? e.message : 'Não foi possível enviar o áudio.'); return; }
+    const response = await fetch('/api/admin/self', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'eliminate', message: farewell, audioPath }) });
     const data = await response.json() as SelfState & { error?: string };
     setBusy(false);
     if (!response.ok) { setError(data.error || 'Não foi possível reportar a eliminação.'); return; }
-    setState(data); setError(''); setEliminating(false); setFarewell('');
+    setState(data); setError(''); setEliminating(false); setFarewell(''); setFarewellAudio(null);
   }
 
   if (!state) return <div className="panel grid min-h-[240px] place-items-center rounded-[22px] border border-white/8"><LoaderCircle className="size-6 animate-spin text-[#d7b66a]" /></div>;
@@ -165,9 +169,10 @@ export function AdminSelfPlay() {
               <div className="mt-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/8 p-4">
                 <p className="mb-2 text-xs font-semibold text-[#e5a0a0]">Confirmar eliminação — você será marcado como eliminado deste torneio.</p>
                 <textarea value={farewell} onChange={(e) => setFarewell(e.target.value)} maxLength={240} placeholder="Mensagem de despedida (opcional)" className="h-20 w-full rounded-lg border border-white/10 bg-[#081f18] p-3 text-sm text-white placeholder:text-[#526960]" />
+                      <FarewellRecorder value={farewellAudio} onChange={setFarewellAudio} disabled={busy} />
                 <div className="mt-3 flex gap-2">
                   <Button disabled={busy} onClick={reportElimination} className="h-9 bg-[#d88383] px-4 font-bold text-[#2b0f0f] hover:bg-[#e5a0a0]">Confirmar eliminação</Button>
-                  <Button type="button" disabled={busy} onClick={() => { setEliminating(false); setFarewell(''); }} variant="ghost" className="h-9 text-[#8da79e] hover:bg-white/5 hover:text-white">Cancelar</Button>
+                  <Button type="button" disabled={busy} onClick={() => { setEliminating(false); setFarewell(''); setFarewellAudio(null); }} variant="ghost" className="h-9 text-[#8da79e] hover:bg-white/5 hover:text-white">Cancelar</Button>
                 </div>
               </div>
             )}
