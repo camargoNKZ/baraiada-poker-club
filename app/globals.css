@@ -81,7 +81,7 @@ html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 @keyframes seat-land { 0% { transform: translateY(-120%) scale(1.25); opacity: 0; box-shadow: 0 0 0 rgb(227 197 120 / 0); } 55% { transform: translateY(6%) scale(1.04); opacity: 1; box-shadow: 0 0 28px rgb(227 197 120 / 55%); } 100% { transform: none; box-shadow: 0 0 0 rgb(227 197 120 / 0); } }
 .seat-land { animation: seat-land .65s cubic-bezier(.2,.9,.3,1.1) both; }
 @media (prefers-reduced-motion: reduce) { .seat-overlay, .seat-land { animation: none; } }
-/* Faixa de eliminação recente no painel: pulso suave por 2 minutos. */
-@keyframes elimination-pulse { 0%, 100% { box-shadow: 0 0 24px rgb(195 106 86 / 18%); } 50% { box-shadow: 0 0 60px rgb(224 132 111 / 45%); } }
-.elimination-pulse { animation: elimination-pulse 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .elimination-pulse { animation: none; } }
+/* Eliminação no painel: sobe pela parte de baixo, fica 15 s e desce (a saída começa aos 14,4 s). */
+@keyframes elimination-toast { 0% { transform: translateY(110%); opacity: 0; } 4% { transform: none; opacity: 1; } 96% { transform: none; opacity: 1; } 100% { transform: translateY(110%); opacity: 0; } }
+.elimination-toast { animation: elimination-toast 15s cubic-bezier(.2,.9,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .elimination-toast { animation: none; } }
