@@ -59,6 +59,9 @@ Se não houver torneio, aparece *"Nenhum torneio ativo no momento"* — confira 
 3. Volte e toque em **Já fiz o pagamento**. Se o Pix saiu de outra conta, escreva na observação (ex.: *"Pix feito pela conta da minha esposa"*) e anexe o **comprovante** se puder.
 4. O status fica **Pagamento informado** até o financeiro confirmar. Assim que confirmarem, o aviso some.
 
+
+<div class="prints"><figure><img src="prints/15-ja-paguei-form.png"><figcaption>Informar pagamento: comprovante e observação</figcaption></figure><figure><img src="prints/16-pagamento-informado.png"><figcaption>Pagamento informado, aguardando o financeiro</figcaption></figure></div>
+
 > Se aparecer *"Seu último pagamento informado não foi confirmado"*, fale com o financeiro e informe de novo.
 >
 > **Importante:** o torneio não é encerrado com saldo em aberto. Não existem devedores de um torneio para o outro.
