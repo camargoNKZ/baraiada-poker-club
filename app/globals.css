@@ -75,3 +75,9 @@ html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 @keyframes raffle-confetti { from { transform: translateY(-10vh) rotate(0); opacity: 1; } to { transform: translateY(110vh) rotate(720deg); opacity: .7; } }
 .raffle-confetti span { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: raffle-confetti 3.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .raffle-roll, .raffle-reveal, .raffle-confetti span { animation: none; } }
+/* Sorteio de mesas: entrada da tela cheia e o nome "pousando" na coluna da mesa. */
+@keyframes seat-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+.seat-overlay { animation: seat-overlay-in .5s ease-out; }
+@keyframes seat-land { 0% { transform: translateY(-120%) scale(1.25); opacity: 0; box-shadow: 0 0 0 rgb(227 197 120 / 0); } 55% { transform: translateY(6%) scale(1.04); opacity: 1; box-shadow: 0 0 28px rgb(227 197 120 / 55%); } 100% { transform: none; box-shadow: 0 0 0 rgb(227 197 120 / 0); } }
+.seat-land { animation: seat-land .65s cubic-bezier(.2,.9,.3,1.1) both; }
+@media (prefers-reduced-motion: reduce) { .seat-overlay, .seat-land { animation: none; } }
