@@ -319,7 +319,7 @@ export async function POST(request: Request) {
       const result = await db.from('tournaments').update({ pause_request: null }).eq('id', current.id); if (result.error) throw result.error;
       audit = { tournamentId: current.id, action: 'dismissPauseRequest', summary: 'Dispensou o pedido de pausa sem pausar' };
     } else if (action === 'seatDraw') {
-      // Admin master e Pedro Chiarotto sempre na mesa 1; o resto é sorteado entre os jogadores não eliminados.
+      // Admin master e Pedro Chiarotto sempre na mesa escolhida (a mais confortável); o resto é sorteado entre os jogadores não eliminados.
       const perTable = Math.min(10, Math.max(2, Math.round(Number(body.perTable) || 9)));
       const [playersRes, masters, pedro] = await Promise.all([
         db.from('players').select('id, name, profile_id, status').eq('tournament_id', current.id).neq('status', 'eliminated'),
@@ -330,7 +330,7 @@ export async function POST(request: Request) {
       const fixedIds = new Set([...(masters.data ?? []), ...(pedro.data ?? [])].map((r) => r.user_id as string));
       const list = playersRes.data ?? [];
       if (!list.length) return Response.json({ error: 'Nenhum jogador registrado para sortear.' }, { status: 400 });
-      const seats = drawSeats(list.filter((p) => p.profile_id && fixedIds.has(p.profile_id)), list.filter((p) => !p.profile_id || !fixedIds.has(p.profile_id)), perTable, (max) => randomInt(max));
+      const seats = drawSeats(list.filter((p) => p.profile_id && fixedIds.has(p.profile_id)), list.filter((p) => !p.profile_id || !fixedIds.has(p.profile_id)), perTable, (max) => randomInt(max), Math.round(Number(body.fixedTable) || 1));
       // Ordem de saída sorteada para todos (inclusive a mesa 1): é a ordem da animação e a posição de cada um na mesa.
       for (let i = seats.length - 1; i > 0; i--) { const j = randomInt(i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }
       const reset = await db.from('players').update({ draw_order: null }).eq('tournament_id', current.id); if (reset.error) throw reset.error;

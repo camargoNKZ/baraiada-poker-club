@@ -16,3 +16,15 @@ test('fixados na mesa 1 e mesas equilibradas', () => {
   }
 });
 test('sem jogadores, sem mesas', () => assert.deepEqual(drawSeats([], [], 9, rnd), []));
+
+test('fixados na mesa escolhida', () => {
+  const others = Array.from({ length: 20 }, (_, i) => `p${i}`);
+  for (const ft of [1, 2, 3]) {
+    const seats = drawSeats(['master', 'pedro'], others, 9, rnd, ft);
+    assert.equal(seats.find((s) => s.item === 'master')?.table, ft);
+    assert.equal(seats.find((s) => s.item === 'pedro')?.table, ft);
+    const sizes = [1, 2, 3].map((t) => seats.filter((s) => s.table === t).length);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `mesa ${ft}: ${sizes}`);
+  }
+  assert.equal(drawSeats(['m'], ['a', 'b'], 9, rnd, 5)[0].table, 1, 'mesa inexistente cai na última');
+});
