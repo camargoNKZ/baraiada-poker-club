@@ -4,7 +4,7 @@ import { cancelProposal, propose, proposalView } from '@/lib/bubble';
 import { loadNextSetup } from '@/lib/next-setup';
 import { normalizeMaxBuyins, normalizeType } from '@/lib/tournament-type';
 import { notifyTournamentChange } from '@/lib/realtime';
-import { brl, KIND_LABEL, logAction, playerName } from '@/lib/audit';
+import { actorLabel, brl, KIND_LABEL, logAction, playerName } from '@/lib/audit';
 import { balancesFor } from '@/lib/uploads';
 import { FORBIDDEN_MESSAGE, getAdminUser, type Permissions } from '@/lib/admin-auth';
 import { clampIndex, clockAt, levelsOf, purchaseBlockedReason, sanitizeStructure } from '@/lib/blinds';
@@ -20,7 +20,7 @@ const chipCount = (value: unknown) => { const n = Math.round(Number(value)); ret
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleItem: row.raffle_item ?? '', raffleResults: Array.isArray(row.raffle_results) ? row.raffle_results : [], raffleAt: row.raffle_at ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
+  return { id: row.id, name: row.name, type: row.type, maxBuyins: row.max_buyins ?? null, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, bubbleSaves: Array.isArray(row.bubble_saves) ? row.bubble_saves : [], prizeBonus: Number(row.prize_bonus ?? 0), prizeBonusNote: row.prize_bonus_note ?? '', reentryChips: row.reentry_chips ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: row.bonus_chips ?? null, timeChip: row.time_chip ?? null, topSpenderChips: row.top_spender_chips ?? null, topSpenderPlayerIds: Array.isArray(row.top_spender_player_ids) ? row.top_spender_player_ids.map(Number) : [], topSpenderDeliveredAt: row.top_spender_delivered_at ?? null, startsAt: row.starts_at ?? null, raffleWinner: row.raffle_winner ?? '', raffleItem: row.raffle_item ?? '', raffleResults: Array.isArray(row.raffle_results) ? row.raffle_results : [], raffleAt: row.raffle_at ?? null, pauseRequest: row.pause_request ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, levelMinutes: row.level_minutes, smallBlind: row.small_blind, bigBlind: row.big_blind, ante: row.ante, timerStartedAt: row.timer_started_at, timerPausedSeconds: row.timer_paused_seconds, blindLevels: Array.isArray(row.blind_levels) ? row.blind_levels : [], payoutPercentages: Array.isArray(row.payout_percentages) ? row.payout_percentages.map(Number) : [], rakeEnabled: Boolean(row.rake_enabled), rakePercent: Number(row.rake_percent ?? 0), pixKey: row.pix_key ?? '', alertAudioPath: row.alert_audio_path ?? '', updatedAt: row.updated_at, status: row.status, finishedAt: row.finished_at, currentLevel: row.current_level ?? 0, lastEliminationName: row.last_elimination_name ?? '', lastEliminationAt: row.last_elimination_at ?? null, lastEliminationMessage: row.last_elimination_message ?? '' };
 }
 
 function tournamentToRow(row: typeof defaultTournament) {
@@ -37,8 +37,8 @@ function transactionFromRow(row: Row) {
 
 // O que cada ação exige: admin (configuração), floor (dealer) ou finance (financeiro).
 const ACTION_PERMISSION: Record<string, keyof Permissions> = {
-  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', raffleRemove: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
-  addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', timer: 'floor',
+  newTournament: 'admin', updateTournament: 'admin', saveChips: 'admin', bubblePropose: 'admin', bubbleCancel: 'admin', raffle: 'admin', raffleRemove: 'admin', timer: 'admin', dismissPauseRequest: 'admin', deliverChips: 'finance', deliverTopSpender: 'finance', removeBubbleSave: 'admin', saveBlindStructure: 'admin', finishTournament: 'admin',
+  addPlayer: 'floor', eliminate: 'floor', updatePlayer: 'floor', requestPause: 'floor',
   addTransaction: 'finance', voidTransaction: 'finance',
 };
 
@@ -299,11 +299,23 @@ export async function POST(request: Request) {
       else if (command === 'next' || command === 'prev') { index = clampIndex(index + (command === 'next' ? 1 : -1), snap.levels); remaining = snap.levels[index].durationMinutes * 60; }
       else if (command === 'restart') remaining = snap.levels[index].durationMinutes * 60;
       else return Response.json({ error: 'Comando de relógio inválido.' }, { status: 400 });
-      const result = await db.from('tournaments').update({ current_level: index, timer_paused_seconds: remaining, timer_started_at: running ? now : null, updated_at: now }).eq('id', current.id); if (result.error) throw result.error;
+      // Qualquer comando do admin no relógio atende (e limpa) o pedido de pausa do dealer.
+      const result = await db.from('tournaments').update({ current_level: index, timer_paused_seconds: remaining, timer_started_at: running ? now : null, updated_at: now, pause_request: null }).eq('id', current.id); if (result.error) throw result.error;
       const target = snap.levels[index];
       const levelText = target.kind === 'break' ? 'intervalo' : `nível ${snap.levels.slice(0, index + 1).filter((l) => l.kind === 'level').length} (${target.smallBlind}/${target.bigBlind})`;
       const commandText: Record<string, string> = { toggle: running ? 'Iniciou o relógio' : 'Pausou o relógio', next: 'Avançou para o', prev: 'Voltou para o', restart: 'Recomeçou o' };
       audit = { tournamentId: current.id, action: `timer.${command}`, summary: command === 'toggle' ? `${commandText.toggle} no ${levelText}` : `${commandText[command]} ${levelText}` };
+    } else if (action === 'requestPause') {
+      const reason = String(body.reason ?? '').trim().slice(0, 200);
+      if (!reason) return Response.json({ error: 'Informe o motivo da pausa.' }, { status: 400 });
+      const by = actorLabel(staff);
+      const result = await db.from('tournaments').update({ pause_request: { by, reason, at: Date.now() } }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'requestPause', summary: `Solicitou pausa do relógio: ${reason}` };
+      const admins = await db.from('admin_profiles').select('user_id');
+      await notifyUsers(db, (admins.data ?? []).map((r) => r.user_id as string), { title: '⏸️ Pedido de pausa', body: `${by}: ${reason}`, url: '/controle', tag: 'baraiada-pausa' });
+    } else if (action === 'dismissPauseRequest') {
+      const result = await db.from('tournaments').update({ pause_request: null }).eq('id', current.id); if (result.error) throw result.error;
+      audit = { tournamentId: current.id, action: 'dismissPauseRequest', summary: 'Dispensou o pedido de pausa sem pausar' };
     } else if (action === 'finishTournament') {
       const playersResult = await db.from('players').select('*').eq('tournament_id', current.id); if (playersResult.error) throw playersResult.error;
       const players = playersResult.data ?? [];

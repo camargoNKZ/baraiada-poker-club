@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Coffee, Flag, Pause, Play, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coffee, Flag, Hand, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { clockAt, formatClock } from '@/lib/blinds';
@@ -15,10 +15,15 @@ export function useNow(intervalMs = 1000) {
 }
 
 // Relógio do torneio no painel de controle: nível atual, próximo, intervalo e comandos do dealer.
-export function TournamentClock({ tournament, serverOffset, canOperate, canFinish, saving, onCommand, onFinish }: {
-  tournament: Tournament; serverOffset: number; canOperate: boolean; canFinish: boolean; saving: boolean;
+// Só o admin opera o relógio; o dealer pede a pausa (com motivo) e o admin decide.
+export function TournamentClock({ tournament, serverOffset, canOperate, canRequestPause, canFinish, saving, onCommand, onFinish, onRequestPause, onDismissPause }: {
+  tournament: Tournament; serverOffset: number; canOperate: boolean; canRequestPause: boolean; canFinish: boolean; saving: boolean;
   onCommand: (command: 'toggle' | 'next' | 'prev' | 'restart') => void; onFinish: () => void;
+  onRequestPause: (reason: string) => void; onDismissPause: () => void;
 }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const request = tournament.pauseRequest;
   const now = useNow();
   const clock = clockAt(tournament, now + serverOffset);
   const isBreak = clock.level.kind === 'break';
@@ -36,6 +41,28 @@ export function TournamentClock({ tournament, serverOffset, canOperate, canFinis
           <div className="rounded-xl border border-white/8 bg-black/15 p-4"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#789087]">Próximo intervalo</p><p className="mt-1 font-mono text-white">{isBreak ? 'agora' : clock.secondsToBreak !== null ? `em ${formatClock(clock.secondsToBreak)}` : 'sem intervalo'}</p></div>
         </div>
       </div>
+      {request && (
+        <div role="status" className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#e3a85b]/40 bg-[#e3a85b]/10 p-4 text-sm">
+          <Hand className="size-5 shrink-0 text-[#f0bd78]" />
+          <p className="min-w-0 flex-1 text-[#f3d7b0]"><strong className="text-white">{request.by}</strong> pediu pausa: {request.reason}{!canOperate && <span className="block text-xs text-[#c9a77d]">Aguardando um administrador.</span>}</p>
+          {canOperate && <div className="flex gap-2">
+            {clock.running && <Button type="button" disabled={saving} onClick={() => onCommand('toggle')} className="h-9 bg-[#e3a85b] px-3 font-bold text-[#14251e] hover:bg-[#f0bd78]"><Pause className="size-4" /> Pausar agora</Button>}
+            <Button type="button" disabled={saving} onClick={onDismissPause} variant="ghost" className="h-9 px-3 text-[#c9a77d] hover:bg-white/5 hover:text-white"><X className="size-4" /> Dispensar</Button>
+          </div>}
+        </div>
+      )}
+      {canRequestPause && !canOperate && !request && clock.running && (
+        <div className="mt-5 border-t border-white/8 pt-5">
+          {asking ? (
+            <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); if (!reason.trim()) return; onRequestPause(reason.trim()); setAsking(false); setReason(''); }}>
+              <input autoFocus required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo (ex.: problema na mesa 2)" aria-label="Motivo da pausa" className="h-10 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#081f18] px-3 text-sm text-white" />
+              <Button type="submit" disabled={saving || !reason.trim()} className="h-10 bg-[#e3a85b] px-4 font-bold text-[#14251e] hover:bg-[#f0bd78]">Enviar pedido</Button>
+              <Button type="button" variant="ghost" onClick={() => setAsking(false)} className="h-10 px-3 text-[#8da79e] hover:bg-white/5 hover:text-white">Cancelar</Button>
+            </form>
+          ) : <Button type="button" disabled={saving} onClick={() => setAsking(true)} variant="outline" className="h-10 border-[#e3a85b]/40 bg-[#e3a85b]/10 px-4 text-[#f0bd78] hover:bg-[#e3a85b]/20"><Hand className="size-4" /> Solicitar pausa</Button>}
+          <p className="mt-2 text-xs text-[#60786f]">O relógio é controlado pelos administradores. Peça a pausa só por problema técnico na operação.</p>
+        </div>
+      )}
       {(canOperate || canFinish) && (
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/8 pt-5">
           {canOperate && <>
