@@ -8,6 +8,7 @@ import { clockAt, formatClock, levelsOf } from '@/lib/blinds';
 import { bubbleSavesOf, money, netPrizePool, prizePool, prizeTable } from '@/lib/tournament';
 import { topSpenderState } from '@/lib/top-spender';
 import { PushToggle } from '@/components/push-toggle';
+import { SeatDrawBoard } from '@/components/seat-draw-board';
 import { keepScreenOn, playSound, playTones, preloadSound, releaseScreen, unlockSound } from '@/lib/sound';
 
 const n = (value: number) => value.toLocaleString('pt-BR');
@@ -186,18 +187,7 @@ export function DisplayBoard() {
         <div className="flex items-center gap-3"><span className="size-14 overflow-hidden rounded-full border-2 border-[#c9a45a]/60 shadow-[0_0_22px_rgba(201,164,90,.12)]"><img src="/baraiada-logo.jpg" alt="Baraiada Poker Club" width="56" height="56" className="size-full object-cover" /></span><div><p className="font-heading text-xl font-bold uppercase tracking-[.08em]">Baraiada</p><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#c9a45a]">Poker Club · Since 2025</p></div></div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end"><PushToggle />{!soundOn && <button onClick={() => void enableSound()} className="flex items-center gap-2 rounded-full border border-[#c9a45a]/40 bg-[#c9a45a]/10 px-4 py-2 text-xs font-semibold text-[#f0e1b5] hover:bg-[#c9a45a]/20"><Volume2 className="size-4" /> Ativar som</button>}<Link href="/controle" className="hidden rounded-full border sm:inline-flex border-[#c9a45a]/25 px-4 py-2 text-xs font-semibold text-[#a48e6a] hover:bg-[#c9a45a]/8 hover:text-[#f0e1b5]">Voltar ao controle</Link></div>
       </header>
-      {state.tournament.seatDrawAt && (() => {
-        const seated = state.players.filter((p) => p.status !== 'eliminated' && p.tableNo).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-        return seated.length ? (
-          <section className="mx-auto mb-5 max-w-[1700px] rounded-[24px] border-2 border-[#c9a45a]/50 bg-[linear-gradient(145deg,#2c1712,#17100c)] p-6">
-            <h2 className="text-center text-xs font-bold uppercase tracking-[.2em] text-[#e0c477]">🎲 Mesas sorteadas</h2>
-            <table className="mx-auto mt-4 w-full max-w-5xl text-left">
-              <thead><tr className="text-[10px] uppercase tracking-[.14em] text-[#a48e6a]"><th className="px-4 py-2">Jogador</th><th className="px-4 py-2 text-right">Mesa</th></tr></thead>
-              <tbody>{seated.map((p) => <tr key={p.id} className="border-t border-[#c9a45a]/12 even:bg-[#c9a45a]/[.04]"><td className="px-4 py-2 text-lg font-semibold text-[#f7edcf] lg:text-2xl">{p.name}</td><td className="px-4 py-2 text-right font-mono text-lg font-bold text-[#e0c477] lg:text-2xl">{p.tableNo}</td></tr>)}</tbody>
-            </table>
-          </section>
-        ) : null;
-      })()}
+      {state.tournament.seatDrawAt && <SeatDrawBoard drawAt={state.tournament.seatDrawAt} players={state.players} serverOffset={serverOffset} onTick={() => { if (soundOn) raffleTick(); }} onDone={() => { if (soundOn) raffleFanfare(); }} />}
       {state.tournament.lastEliminationName && (
         <div className="mx-auto mb-4 flex max-w-[1700px] items-center gap-3 rounded-2xl border border-[#c36a56]/25 bg-[#c36a56]/8 px-6 py-3"><Flag className="size-4 shrink-0 text-[#c36a56]" /><p className="text-sm text-[#f0e1b5]"><strong>{state.tournament.lastEliminationName}</strong> foi eliminado{state.tournament.lastEliminationMessage && <span className="text-[#c7ae7e]"> — "{state.tournament.lastEliminationMessage}"</span>}</p></div>
       )}
