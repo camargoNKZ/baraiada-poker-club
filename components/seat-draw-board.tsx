@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Player } from '@/lib/tournament';
 
-const byName = (a: Player, b: Player) => a.name.localeCompare(b.name, 'pt-BR');
+// Ordem do sorteio = posição na mesa.
+const byDraw = (a: Player, b: Player) => (a.drawOrder ?? 1e9) - (b.drawOrder ?? 1e9) || a.name.localeCompare(b.name, 'pt-BR');
 
 // Painel: sorteio de mesas animado. Os nomes giram, param num jogador e ele vai para a coluna da sua mesa.
-// Depois da animação (ou abrindo o painel mais tarde) ficam as colunas por mesa, em ordem alfabética.
+// Cada jogador entra no fim da coluna da sua mesa: a ordem do sorteio é a posição dele na mesa.
 export function SeatDrawBoard({ drawAt, players, serverOffset, onTick, onDone }: { drawAt: number; players: Player[]; serverOffset: number; onTick: () => void; onDone: () => void }) {
   const seated = players.filter((p) => p.status !== 'eliminated' && p.tableNo);
   const tables = Array.from(new Set(seated.map((p) => Number(p.tableNo) || 0))).filter(Boolean).sort((a, b) => a - b);
@@ -21,8 +22,7 @@ export function SeatDrawBoard({ drawAt, players, serverOffset, onTick, onDone }:
     lastDraw.current = drawAt;
     // Só anima um sorteio recém-feito (até 1 min); ao abrir o painel depois, mostra o resultado direto.
     if (!seated.length || Date.now() + serverOffset - drawAt > 60_000 || (first && Date.now() + serverOffset - drawAt > 15_000)) { setRevealed(null); setRolling(null); return; }
-    const order = [...seated];
-    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const order = [...seated].sort(byDraw);
     const names = seated.map((p) => p.name);
     const timers: number[] = [];
     // Mais jogadores, giro mais curto: o sorteio todo leva ~20–40 s.
@@ -51,8 +51,8 @@ export function SeatDrawBoard({ drawAt, players, serverOffset, onTick, onDone }:
           <div key={table} className="min-w-0 rounded-xl border border-[#c9a45a]/25 bg-black/20 p-3">
             <p className="border-b border-[#c9a45a]/20 pb-2 text-center text-sm font-bold uppercase tracking-[.14em] text-[#e0c477]">Mesa {table}</p>
             <ul className="mt-2 space-y-1">
-              {visible.filter((p) => Number(p.tableNo) === table).sort(revealed === null ? byName : () => 0).map((p) => (
-                <li key={p.id} className={`truncate rounded-md px-2 py-1 text-base font-semibold text-[#f7edcf] lg:text-xl ${p.id === last ? 'raffle-reveal bg-[#c9a45a]/20' : ''}`}>{p.name}</li>
+              {visible.filter((p) => Number(p.tableNo) === table).sort(byDraw).map((p, index) => (
+                <li key={p.id} className={`truncate rounded-md px-2 py-1 text-base font-semibold text-[#f7edcf] lg:text-xl ${p.id === last ? 'raffle-reveal bg-[#c9a45a]/20' : ''}`}><span className="mr-2 font-mono text-sm text-[#a48e6a] lg:text-base">{index + 1}.</span>{p.name}</li>
               ))}
             </ul>
           </div>

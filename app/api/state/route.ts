@@ -29,7 +29,7 @@ function tournamentToRow(row: typeof defaultTournament) {
 }
 
 function playerFromRow(row: Row) {
-  return { id: Number(row.id), name: row.name, nickname: row.nickname, phone: row.phone, email: row.email, document: row.document, notes: row.notes, status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, eliminatedAt: row.eliminated_at, createdAt: row.created_at, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '', bonusBuys: Number(row.bonus_buys ?? 0) };
+  return { id: Number(row.id), name: row.name, nickname: row.nickname, phone: row.phone, email: row.email, document: row.document, notes: row.notes, status: row.status, entries: row.entries, reentries: row.reentries, addons: row.addons, chips: row.chips, tableNo: row.table_no, eliminatedAt: row.eliminated_at, createdAt: row.created_at, selfEliminated: Boolean(row.self_eliminated), farewellMessage: row.farewell_message ?? '', bonusBuys: Number(row.bonus_buys ?? 0), drawOrder: row.draw_order ?? null };
 }
 
 function transactionFromRow(row: Row) {
@@ -331,7 +331,10 @@ export async function POST(request: Request) {
       const list = playersRes.data ?? [];
       if (!list.length) return Response.json({ error: 'Nenhum jogador registrado para sortear.' }, { status: 400 });
       const seats = drawSeats(list.filter((p) => p.profile_id && fixedIds.has(p.profile_id)), list.filter((p) => !p.profile_id || !fixedIds.has(p.profile_id)), perTable, (max) => randomInt(max));
-      for (const seat of seats) { const r = await db.from('players').update({ table_no: String(seat.table) }).eq('id', seat.item.id); if (r.error) throw r.error; }
+      // Ordem de saída sorteada para todos (inclusive a mesa 1): é a ordem da animação e a posição de cada um na mesa.
+      for (let i = seats.length - 1; i > 0; i--) { const j = randomInt(i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }
+      const reset = await db.from('players').update({ draw_order: null }).eq('tournament_id', current.id); if (reset.error) throw reset.error;
+      for (const [order, seat] of seats.entries()) { const r = await db.from('players').update({ table_no: String(seat.table), draw_order: order + 1 }).eq('id', seat.item.id); if (r.error) throw r.error; }
       const result = await db.from('tournaments').update({ seat_draw_at: Date.now() }).eq('id', current.id); if (result.error) throw result.error;
       audit = { tournamentId: current.id, action: 'seatDraw', summary: `Sorteou as mesas: ${seats.length} jogadores em ${Math.max(...seats.map((x) => x.table))} mesas` };
     } else if (action === 'seatHide') {
