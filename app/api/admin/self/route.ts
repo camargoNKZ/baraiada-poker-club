@@ -17,7 +17,7 @@ type Row = Record<string, any>;
 type Db = ReturnType<typeof getSupabase>;
 
 function tournamentFromRow(row: Row) {
-  return { id: row.id, name: row.name, type: row.type, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, reentryChips: (row.reentry_chips as number | null) ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: (row.bonus_chips as number | null) ?? null, startsAt: (row.starts_at as number | null) ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: clockFromRow(row).pastFirstBreak, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
+  return { id: row.id, name: row.name, type: row.type, startingStack: row.starting_stack ?? null, addonChips: row.addon_chips ?? null, reentryChips: (row.reentry_chips as number | null) ?? null, bonusValue: Number(row.bonus_value ?? 0), bonusChips: (row.bonus_chips as number | null) ?? null, startsAt: (row.starts_at as number | null) ?? null, entryValue: row.entry_value, reentryValue: row.reentry_value, addonValue: row.addon_value, payoutPlaces: row.payout_places, eliminationOpen: true, entryOpen: clockFromRow(row).entryOpen, rebuyOpen: clockFromRow(row).rebuyOpen, addonOpen: clockFromRow(row).addonOpen, pixKey: (row.pix_key as string) ?? '' };
 }
 
 function playerFromRow(row: Row) {
@@ -161,7 +161,7 @@ export async function POST(request: Request) {
       if (tournamentResult.error) throw tournamentResult.error;
       const tournament = tournamentResult.data;
       if (!tournament) return Response.json({ error: 'Não há torneio ativo no momento.' }, { status: 400 });
-      if (!clockFromRow(tournament).pastFirstBreak) return Response.json({ error: 'A eliminação só pode ser reportada após o primeiro intervalo do torneio.' }, { status: 400 });
+      // Pode reportar a qualquer momento (igual ao jogador); até o fim do 1º intervalo dá para voltar com reentrada.
 
       const playerResult = await db.from('players').select('id, status, entries').eq('tournament_id', tournament.id).eq('profile_id', admin.id).maybeSingle();
       if (playerResult.error) throw playerResult.error;
