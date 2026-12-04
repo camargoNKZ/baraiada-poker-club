@@ -201,15 +201,17 @@ export function DisplayBoard() {
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end"><PushToggle />{!soundOn && <button onClick={() => void enableSound()} className="flex items-center gap-2 rounded-full border border-[#c9a45a]/40 bg-[#c9a45a]/10 px-4 py-2 text-xs font-semibold text-[#f0e1b5] hover:bg-[#c9a45a]/20"><Volume2 className="size-4" /> Ativar som</button>}<Link href="/controle" className="hidden rounded-full border sm:inline-flex border-[#c9a45a]/25 px-4 py-2 text-xs font-semibold text-[#a48e6a] hover:bg-[#c9a45a]/8 hover:text-[#f0e1b5]">Voltar ao controle</Link></div>
       </header>
       {state.tournament.seatDrawAt && <SeatDrawBoard drawAt={state.tournament.seatDrawAt} players={state.players} serverOffset={serverOffset} onTick={() => { if (soundOn) raffleTick(); }} onDone={() => { if (soundOn) raffleFanfare(); }} />}
-      {state.tournament.lastEliminationName && (
-        // Faixa da última eliminação em tamanho de TV; nos primeiros 2 minutos ela pulsa para chamar atenção.
-        <div className={`mx-auto mb-5 flex max-w-[1700px] flex-wrap items-center gap-4 rounded-[24px] border-2 border-[#c36a56]/60 bg-[linear-gradient(135deg,rgb(195_106_86/24%),rgb(195_106_86/8%))] px-6 py-5 shadow-[0_0_40px_rgb(195_106_86/20%)] lg:gap-6 lg:px-10 lg:py-7 ${state.tournament.lastEliminationAt && now + serverOffset - state.tournament.lastEliminationAt < 120_000 ? 'elimination-pulse' : ''}`}>
-          <Flag className="size-8 shrink-0 text-[#e0846f] lg:size-12" />
-          <div className="min-w-0 flex-1">
-            <p className="font-heading text-3xl font-bold text-[#f7edcf] lg:text-5xl">{state.tournament.lastEliminationName} <span className="font-normal text-[#e0b8a8]">foi eliminado</span></p>
-            {state.tournament.lastEliminationMessage && <p className="mt-2 break-words text-xl italic text-[#f0d9c8] lg:text-3xl">“{state.tournament.lastEliminationMessage}”</p>}
+      {/* Última eliminação: sobreposição na parte de baixo da tela por 15 s, depois some. */}
+      {state.tournament.lastEliminationName && state.tournament.lastEliminationAt && now + serverOffset - state.tournament.lastEliminationAt < 15_000 && (
+        <div role="status" aria-live="polite" key={state.tournament.lastEliminationAt} className="elimination-toast fixed inset-x-0 bottom-0 z-40 px-4 pb-4 lg:px-8 lg:pb-8">
+          <div className="mx-auto flex max-w-[1700px] flex-wrap items-center gap-4 rounded-[24px] border-2 border-[#c36a56]/70 bg-[linear-gradient(135deg,#3a1913,#1c0f0b)] px-6 py-5 shadow-[0_-10px_60px_rgb(0_0_0/60%),0_0_50px_rgb(195_106_86/35%)] lg:gap-6 lg:px-10 lg:py-7">
+            <Flag className="size-8 shrink-0 text-[#e0846f] lg:size-12" />
+            <div className="min-w-0 flex-1">
+              <p className="font-heading text-3xl font-bold text-[#f7edcf] lg:text-5xl">{state.tournament.lastEliminationName} <span className="font-normal text-[#e0b8a8]">foi eliminado</span></p>
+              {state.tournament.lastEliminationMessage && <p className="mt-2 break-words text-xl italic text-[#f0d9c8] lg:text-3xl">“{state.tournament.lastEliminationMessage}”</p>}
+            </div>
+            {state.tournament.lastEliminationAudio && <button type="button" onClick={() => playFarewell(state.tournament!.lastEliminationAudio!)} className="flex shrink-0 items-center gap-2 rounded-full border-2 border-[#e0846f]/60 bg-[#c36a56]/15 px-5 py-3 text-base font-bold text-[#f7edcf] hover:bg-[#c36a56]/30 lg:text-xl"><Volume2 className="size-5 lg:size-6" /> Ouvir despedida</button>}
           </div>
-          {state.tournament.lastEliminationAudio && <button type="button" onClick={() => playFarewell(state.tournament!.lastEliminationAudio!)} className="flex shrink-0 items-center gap-2 rounded-full border-2 border-[#e0846f]/60 bg-[#c36a56]/15 px-5 py-3 text-base font-bold text-[#f7edcf] hover:bg-[#c36a56]/30 lg:text-xl"><Volume2 className="size-5 lg:size-6" /> Ouvir despedida</button>}
         </div>
       )}
       <div className="mx-auto grid max-w-[1700px] gap-4 xl:grid-cols-[1.2fr_.8fr]">
