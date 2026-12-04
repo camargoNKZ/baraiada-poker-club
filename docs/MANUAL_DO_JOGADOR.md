@@ -65,6 +65,9 @@ Se não houver torneio, aparece *"Nenhum torneio ativo no momento"* — confira 
 
 ---
 
+
+<div class="prints"><figure><img src="prints/12-apos-addon.png"><figcaption>Saldo a pagar, chave Pix e “Já fiz o pagamento”</figcaption></figure><figure><img src="prints/13-em-jogo.png"><figcaption>Em jogo: reentrada, add-on e eliminação</figcaption></figure></div>
+
 ## 5. Durante o torneio
 
 ### Reportar eliminação
@@ -80,6 +83,9 @@ Depois de eliminado, peça uma **Reentrada** (ou **Reentrada dupla**, se dispon�
 - Só pode ser feito **durante o 1º intervalo** — o painel mostra *"Intervalo · add-on liberado"*.
 - O sistema pergunta: **Sim, quero o add-on** ou **Não, obrigado**. Depois da resposta, mostra o valor a pagar.
 - O add-on é a **última compra** do torneio.
+
+
+<div class="prints"><figure><img src="prints/11-addon.png"><figcaption>Pergunta do add-on no intervalo</figcaption></figure><figure><img src="prints/14-eliminacao.png"><figcaption>Confirmar eliminação</figcaption></figure></div>
 
 ### Resumo das janelas de compra
 | Compra | Até quando |
