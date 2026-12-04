@@ -79,6 +79,9 @@ Depois de eliminado, peça uma **Reentrada** (ou **Reentrada dupla**, se dispon�
 - Vale **até o fim do 1º intervalo**, quantas vezes quiser (respeitando o limite do torneio, se houver).
 - Quando for aprovada, você volta para o jogo.
 
+
+<div class="prints"><figure><img src="prints/17-eliminado.png"><figcaption>Depois de reportar: status Eliminado</figcaption></figure><figure><img src="prints/18-reentrada-solicitada.png"><figcaption>Reentrada aprovada: de volta ao jogo</figcaption></figure></div>
+
 ### Add-on
 - Só pode ser feito **durante o 1º intervalo** — o painel mostra *"Intervalo · add-on liberado"*.
 - O sistema pergunta: **Sim, quero o add-on** ou **Não, obrigado**. Depois da resposta, mostra o valor a pagar.
