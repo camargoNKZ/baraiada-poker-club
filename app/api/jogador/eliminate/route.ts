@@ -12,6 +12,9 @@ export async function POST(request: Request) {
 
     const body = await request.json() as Record<string, unknown>;
     const message = String(body.message ?? '').trim().slice(0, 240);
+    // Áudio já enviado em /api/farewell-audio: só vale arquivo da própria pessoa.
+    const audioRaw = String(body.audioPath ?? '');
+    const audio = audioRaw && audioRaw.startsWith(`${profile.id}/`) && !audioRaw.includes('..') ? audioRaw : null;
 
     const db = getSupabase();
     const tournamentResult = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
@@ -27,13 +30,13 @@ export async function POST(request: Request) {
     if (Number(player.entries) < 1) return Response.json({ error: 'Lance sua entrada antes de reportar eliminação.' }, { status: 400 });
     if (player.status === 'eliminated') return Response.json({ error: 'Você já está marcado como eliminado.' }, { status: 400 });
 
-    const updated = await db.from('players').update({ status: 'eliminated', eliminated_at: Date.now(), self_eliminated: true, farewell_message: message }).eq('id', player.id);
+    const updated = await db.from('players').update({ status: 'eliminated', eliminated_at: Date.now(), self_eliminated: true, farewell_message: message, farewell_audio: audio }).eq('id', player.id);
     if (updated.error) throw updated.error;
 
-    const tournamentUpdated = await db.from('tournaments').update({ last_elimination_name: profile.name, last_elimination_at: Date.now(), last_elimination_message: message }).eq('id', tournament.id);
+    const tournamentUpdated = await db.from('tournaments').update({ last_elimination_name: profile.name, last_elimination_at: Date.now(), last_elimination_message: message, last_elimination_audio: audio }).eq('id', tournament.id);
     if (tournamentUpdated.error) throw tournamentUpdated.error;
 
-    await logAction(db, { actor: profile, tournamentId: tournament.id, action: 'selfEliminate', summary: `Reportou a própria eliminação${message ? `: “${message}”` : ''}` });
+    await logAction(db, { actor: profile, tournamentId: tournament.id, action: 'selfEliminate', summary: `Reportou a própria eliminação${message ? `: “${message}”` : ''}${audio ? ' (com áudio)' : ''}` });
     await notifyTournamentChange();
     return Response.json({ ok: true });
   } catch (error) {

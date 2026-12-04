@@ -122,6 +122,18 @@ export function DisplayBoard() {
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [state?.tournament?.raffleAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Áudio de despedida: toca sozinho quando chega uma eliminação nova com áudio (com o som do painel ativado).
+  const lastElimination = useRef<number | null | undefined>(undefined);
+  const farewellPlayer = useRef<HTMLAudioElement | null>(null);
+  function playFarewell(url: string) { farewellPlayer.current?.pause(); const audio = new Audio(url); farewellPlayer.current = audio; void audio.play().catch(() => {}); }
+  useEffect(() => {
+    const t = state?.tournament; if (!t) return;
+    const at = t.lastEliminationAt ?? null;
+    const first = lastElimination.current === undefined;
+    lastElimination.current = at;
+    if (!first && at && t.lastEliminationAudio && soundOn && Date.now() + serverOffset - at < 120_000) playFarewell(t.lastEliminationAudio);
+  }, [state?.tournament?.lastEliminationAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Alerta sonoro quando o nível muda (navegadores só liberam som depois de um clique na tela).
   // Entrar no intervalo toca o carrilhão; o alerta oficial toca quando o jogo começa ou volta.
   useEffect(() => {
@@ -190,7 +202,7 @@ export function DisplayBoard() {
       </header>
       {state.tournament.seatDrawAt && <SeatDrawBoard drawAt={state.tournament.seatDrawAt} players={state.players} serverOffset={serverOffset} onTick={() => { if (soundOn) raffleTick(); }} onDone={() => { if (soundOn) raffleFanfare(); }} />}
       {state.tournament.lastEliminationName && (
-        <div className="mx-auto mb-4 flex max-w-[1700px] items-center gap-3 rounded-2xl border border-[#c36a56]/25 bg-[#c36a56]/8 px-6 py-3"><Flag className="size-4 shrink-0 text-[#c36a56]" /><p className="text-sm text-[#f0e1b5]"><strong>{state.tournament.lastEliminationName}</strong> foi eliminado{state.tournament.lastEliminationMessage && <span className="text-[#c7ae7e]"> — "{state.tournament.lastEliminationMessage}"</span>}</p></div>
+        <div className="mx-auto mb-4 flex max-w-[1700px] items-center gap-3 rounded-2xl border border-[#c36a56]/25 bg-[#c36a56]/8 px-6 py-3"><Flag className="size-4 shrink-0 text-[#c36a56]" /><p className="text-sm text-[#f0e1b5]"><strong>{state.tournament.lastEliminationName}</strong> foi eliminado{state.tournament.lastEliminationMessage && <span className="text-[#c7ae7e]"> — "{state.tournament.lastEliminationMessage}"</span>}</p>{state.tournament.lastEliminationAudio && <button type="button" onClick={() => playFarewell(state.tournament!.lastEliminationAudio!)} className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-[#c36a56]/40 px-3 py-1 text-xs font-semibold text-[#f0e1b5] hover:bg-[#c36a56]/15"><Volume2 className="size-3.5" /> Ouvir despedida</button>}</div>
       )}
       <div className="mx-auto grid max-w-[1700px] gap-4 xl:grid-cols-[1.2fr_.8fr]">
         <section style={borderStyle(isBreak, 'rgb(214 186 120 / 35%)')} className="relative isolate felt-card rounded-[24px] border border-[#c9a45a]/25 p-6 lg:p-9"><BreakLayer active={isBreak} background={BREAK_LAYER.hero} /><div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"><div><div className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#e0c477]"><span className="size-2 rounded-full bg-[#a8b878]" />{state.tournament.type}</div><h1 className="max-w-3xl break-words text-2xl font-bold sm:text-3xl lg:text-5xl">{state.tournament.name}</h1><p className="mt-3 text-sm text-[#c7ae7e]">{active.length} jogadores em jogo · {state.players.length} registrados · <span className="text-[#e0c477]">{[current.entryOpen && 'entradas abertas', current.rebuyOpen && 'rebuy aberto', current.addonOpen && 'add-on liberado'].filter(Boolean).join(' · ') || 'compras encerradas'}</span></p>{state.tournament.startingStack ? <p className="mt-1.5 text-sm text-[#e0c477]">Buy-in {n(state.tournament.startingStack)} fichas{state.tournament.reentryChips && state.tournament.reentryChips !== state.tournament.startingStack ? ` · rebuy ${n(state.tournament.reentryChips)}` : ''}{state.tournament.addonChips ? ` · add-on +${n(state.tournament.addonChips)}` : ''}{state.tournament.bonusChips && state.tournament.bonusValue ? ` · bônus +${n(state.tournament.bonusChips)}` : ''}</p> : null}

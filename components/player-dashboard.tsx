@@ -1,5 +1,6 @@
 'use client';
 
+import { FarewellRecorder, uploadFarewell } from '@/components/farewell-recorder';
 import type { PrizeItem } from '@/components/my-prizes';
 import { AddonPrompt, type ClaimStatus, PaymentAlert, shouldAskAddon, shouldShowPaymentAlert } from '@/components/payment-alert';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
@@ -36,6 +37,7 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
   const [sending, setSending] = useState(false);
   const [eliminating, setEliminating] = useState(false);
   const [farewell, setFarewell] = useState('');
+  const [farewellAudio, setFarewellAudio] = useState<Blob | null>(null);
   const [tab, setTab] = useState<'jogo' | 'area'>('jogo');
   const [wantBonus, setWantBonus] = useState(false);
   const router = useRouter();
@@ -64,11 +66,13 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
 
   async function reportElimination() {
     setSending(true); setError('');
-    const response = await fetch('/api/jogador/eliminate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: farewell }) });
+    let audioPath: string | null = null;
+    try { audioPath = await uploadFarewell(farewellAudio); } catch (e) { setSending(false); setError(e instanceof Error ? e.message : 'Não foi possível enviar o áudio.'); return; }
+    const response = await fetch('/api/jogador/eliminate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: farewell, audioPath }) });
     const data = await response.json() as { ok?: boolean; error?: string };
     setSending(false);
     if (!response.ok) { setError(data.error || 'Não foi possível reportar a eliminação.'); return; }
-    setEliminating(false); setFarewell('');
+    setEliminating(false); setFarewell(''); setFarewellAudio(null);
     void refresh();
   }
 
@@ -202,9 +206,10 @@ export function PlayerDashboard({ profile }: { profile: PlayerProfile }) {
                     <div className="mt-4 rounded-xl border border-[#d88383]/25 bg-[#d88383]/8 p-4">
                       <p className="mb-2 text-xs font-semibold text-[#e5a0a0]">Confirmar eliminação — você será marcado como eliminado deste torneio.</p>
                       <textarea value={farewell} onChange={(e) => setFarewell(e.target.value)} maxLength={240} placeholder="Mensagem de despedida (opcional)" className="h-20 w-full rounded-lg border border-white/10 bg-[#081f18] p-3 text-sm text-white placeholder:text-[#526960]" />
+                      <FarewellRecorder value={farewellAudio} onChange={setFarewellAudio} disabled={sending} />
                       <div className="mt-3 flex gap-2">
                         <Button disabled={sending} onClick={reportElimination} className="h-9 bg-[#d88383] px-4 font-bold text-[#2b0f0f] hover:bg-[#e5a0a0]">Confirmar eliminação</Button>
-                        <Button type="button" disabled={sending} onClick={() => { setEliminating(false); setFarewell(''); }} variant="ghost" className="h-9 text-[#8da79e] hover:bg-white/5 hover:text-white">Cancelar</Button>
+                        <Button type="button" disabled={sending} onClick={() => { setEliminating(false); setFarewell(''); setFarewellAudio(null); }} variant="ghost" className="h-9 text-[#8da79e] hover:bg-white/5 hover:text-white">Cancelar</Button>
                       </div>
                     </div>
                   )}

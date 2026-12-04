@@ -155,6 +155,8 @@ export async function POST(request: Request) {
 
     if (action === 'eliminate') {
       const message = String(body.message ?? '').trim().slice(0, 240);
+      const audioRaw = String(body.audioPath ?? '');
+      const audio = audioRaw && audioRaw.startsWith(`${admin.id}/`) && !audioRaw.includes('..') ? audioRaw : null;
       const tournamentResult = await db.from('tournaments').select('*').eq('status', 'active').maybeSingle();
       if (tournamentResult.error) throw tournamentResult.error;
       const tournament = tournamentResult.data;
@@ -167,12 +169,12 @@ export async function POST(request: Request) {
       if (!player || Number(player.entries) < 1) return Response.json({ error: 'Lance sua entrada antes de reportar eliminação.' }, { status: 400 });
       if (player.status === 'eliminated') return Response.json({ error: 'Você já está marcado como eliminado.' }, { status: 400 });
 
-      const updated = await db.from('players').update({ status: 'eliminated', eliminated_at: Date.now(), self_eliminated: true, farewell_message: message }).eq('id', player.id);
+      const updated = await db.from('players').update({ status: 'eliminated', eliminated_at: Date.now(), self_eliminated: true, farewell_message: message, farewell_audio: audio }).eq('id', player.id);
       if (updated.error) throw updated.error;
-      const tournamentUpdated = await db.from('tournaments').update({ last_elimination_name: admin.name, last_elimination_at: Date.now(), last_elimination_message: message }).eq('id', tournament.id);
+      const tournamentUpdated = await db.from('tournaments').update({ last_elimination_name: admin.name, last_elimination_at: Date.now(), last_elimination_message: message, last_elimination_audio: audio }).eq('id', tournament.id);
       if (tournamentUpdated.error) throw tournamentUpdated.error;
 
-      await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'selfEliminate', summary: `Reportou a própria eliminação${message ? `: “${message}”` : ''}` });
+      await logAction(db, { actor: admin, tournamentId: tournament.id, action: 'selfEliminate', summary: `Reportou a própria eliminação${message ? `: “${message}”` : ''}${audio ? ' (com áudio)' : ''}` });
       await notifyTournamentChange(); return Response.json({ needsProfile: false, ...(await buildSelfState(db, admin)) });
     }
 
