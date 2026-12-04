@@ -7,10 +7,10 @@ import type { Player } from '@/lib/tournament';
 const byDraw = (a: Player, b: Player) => (a.drawOrder ?? 1e9) - (b.drawOrder ?? 1e9) || a.name.localeCompare(b.name, 'pt-BR');
 const ROW = 1.25; // altura de cada nome na roleta, em em
 
-type Spin = { key: number; strip: string[]; duration: number };
+export type Spin = { key: number; strip: string[]; duration: number };
 
 // Roleta vertical: a faixa de nomes desliza (transform na GPU) e freia suavemente no sorteado.
-function Reel({ spin }: { spin: Spin }) {
+export function Reel({ spin }: { spin: Spin }) {
   const [go, setGo] = useState(false);
   useEffect(() => { setGo(false); const id = requestAnimationFrame(() => requestAnimationFrame(() => setGo(true))); return () => cancelAnimationFrame(id); }, [spin.key]);
   const end = spin.strip.length - 1;

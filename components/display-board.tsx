@@ -8,7 +8,7 @@ import { clockAt, formatClock, levelsOf } from '@/lib/blinds';
 import { bubbleSavesOf, money, netPrizePool, prizePool, prizeTable } from '@/lib/tournament';
 import { topSpenderState } from '@/lib/top-spender';
 import { PushToggle } from '@/components/push-toggle';
-import { SeatDrawBoard } from '@/components/seat-draw-board';
+import { Reel, SeatDrawBoard, type Spin } from '@/components/seat-draw-board';
 import { keepScreenOn, playSound, playTones, preloadSound, releaseScreen, unlockSound } from '@/lib/sound';
 
 const n = (value: number) => value.toLocaleString('pt-BR');
@@ -99,7 +99,7 @@ export function DisplayBoard() {
 
   // Sorteio ao vivo: quando sai um novo resultado, os apelidos giram na tela (desacelerando) e o ganhador é revelado com fanfarra.
   const lastRaffle = useRef<number | null | undefined>(undefined);
-  const [raffleShow, setRaffleShow] = useState<{ item: string; winner: string; name: string; done: boolean } | null>(null);
+  const [raffleShow, setRaffleShow] = useState<{ item: string; winner: string; spin: Spin | null; done: boolean } | null>(null);
   useEffect(() => {
     const t = state?.tournament; if (!t) return;
     const at = t.raffleAt ?? null;
@@ -109,17 +109,16 @@ export function DisplayBoard() {
     const names = state!.players.filter((p) => (p.bonusBuys ?? 0) > 0).map((p) => p.nickname || p.name);
     const pool = names.length > 1 ? names : [t.raffleWinner, '…'];
     const item = t.raffleItem || 'Brinde';
+    const winner = t.raffleWinner;
+    // Mesma roleta do sorteio de mesas: a faixa de nomes desliza ~5 s e freia no ganhador.
+    const duration = 5000;
+    const strip = [...Array.from({ length: 40 }, (_, i) => pool[(i * 3 + 1) % pool.length]), winner];
     const timers: number[] = [];
-    let elapsed = 0; let step = 0;
-    // ~5 segundos: começa rápido (70 ms) e vai freando.
-    while (elapsed < 5000) {
-      const delay = 70 + Math.round((elapsed / 5000) ** 2 * 380);
-      elapsed += delay; const name = pool[step % pool.length]; step += 1;
-      timers.push(window.setTimeout(() => { setRaffleShow({ item, winner: t.raffleWinner!, name, done: false }); if (soundOn) raffleTick(); }, elapsed));
-    }
-    timers.push(window.setTimeout(() => { setRaffleShow({ item, winner: t.raffleWinner!, name: t.raffleWinner!, done: true }); if (soundOn) raffleFanfare(); }, elapsed + 250));
-    timers.push(window.setTimeout(() => setRaffleShow(null), elapsed + 15_000));
-    setRaffleShow({ item, winner: t.raffleWinner, name: pool[0], done: false });
+    timers.push(window.setTimeout(() => setRaffleShow({ item, winner, spin: { key: at, strip, duration }, done: false }), 400));
+    for (let k = 1; k <= 22; k++) timers.push(window.setTimeout(() => { if (soundOn) raffleTick(); }, 400 + duration * (1 - (1 - k / 22) ** 0.45) * 0.95));
+    timers.push(window.setTimeout(() => { setRaffleShow({ item, winner, spin: null, done: true }); if (soundOn) raffleFanfare(); }, 400 + duration + 300));
+    timers.push(window.setTimeout(() => setRaffleShow(null), 400 + duration + 15_000));
+    setRaffleShow({ item, winner, spin: null, done: false });
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [state?.tournament?.raffleAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -163,7 +162,9 @@ export function DisplayBoard() {
           {raffleShow.done && <div aria-hidden className="raffle-confetti pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 40 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.12}s`, background: ['#e3c578', '#65d19e', '#f7edcf', '#c9a45a'][i % 4] }} />)}</div>}
           <div>
             <p className="text-sm font-bold uppercase tracking-[.3em] text-[#8fdcb5] lg:text-lg">🎁 Sorteio · {raffleShow.item}</p>
-            <p key={raffleShow.name + String(raffleShow.done)} className={`mt-6 font-heading font-bold ${raffleShow.done ? 'raffle-reveal text-6xl text-[#f7edcf] drop-shadow-[0_0_40px_rgb(227_197_120/60%)] lg:text-9xl' : 'raffle-roll text-5xl text-[#c7d2cd] lg:text-8xl'}`}>{raffleShow.name}</p>
+            {raffleShow.done
+              ? <p className="raffle-reveal mt-6 font-heading text-6xl font-bold text-[#f7edcf] drop-shadow-[0_0_40px_rgb(227_197_120/60%)] lg:text-9xl">{raffleShow.winner}</p>
+              : <div className="mt-6 w-[90vw] max-w-[1400px]">{raffleShow.spin ? <Reel spin={raffleShow.spin} /> : <p className="py-6 font-heading text-5xl font-bold text-[#c7d2cd] lg:text-8xl">…</p>}</div>}
             {raffleShow.done && <p className="raffle-reveal mt-6 text-xl text-[#e3c578] lg:text-3xl">ganhou {raffleShow.item}!</p>}
           </div>
         </div>
