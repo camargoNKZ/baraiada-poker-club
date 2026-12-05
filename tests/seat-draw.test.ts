@@ -28,3 +28,15 @@ test('fixados na mesa escolhida', () => {
   }
   assert.equal(drawSeats(['m'], ['a', 'b'], 9, rnd, 5)[0].table, 1, 'mesa inexistente cai na última');
 });
+
+test('quem está em "fora da MC" nunca cai na mesa dos fixados', () => {
+  const others = Array.from({ length: 19 }, (_, i) => `p${i}`);
+  for (let run = 0; run < 200; run++) {
+    const ft = 1 + (run % 3);
+    const seats = drawSeats(['master', 'pedro'], others, 9, rnd, ft, ['p0', 'p1']);
+    for (const name of ['p0', 'p1']) assert.notEqual(seats.find((s) => s.item === name)?.table, ft);
+    assert.equal(seats.find((s) => s.item === 'master')?.table, ft);
+    const sizes = [1, 2, 3].map((t) => seats.filter((s) => s.table === t).length);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1);
+  }
+});

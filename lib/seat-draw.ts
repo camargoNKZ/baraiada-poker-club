@@ -5,7 +5,9 @@ export function tableCount(total: number, perTable: number) {
 
 // Sorteio de mesas: os fixados vão para a mesa escolhida (`fixedTable`, começando em 1); os demais são
 // embaralhados e completam as mesas de forma equilibrada (diferença máxima de 1 jogador entre mesas).
-export function drawSeats<T>(fixed: T[], others: T[], perTable: number, random: (max: number) => number, fixedTable = 1): { item: T; table: number }[] {
+// `avoid` nunca cai na mesa dos fixados (se houver mais de uma mesa).
+export function drawSeats<T>(fixed: T[], others: T[], perTable: number, random: (max: number) => number, fixedTable = 1, avoid: T[] = []): { item: T; table: number }[] {
+  const avoidSet = new Set(avoid);
   const total = fixed.length + others.length;
   if (!total) return [];
   const tables = tableCount(total, perTable);
@@ -17,7 +19,20 @@ export function drawSeats<T>(fixed: T[], others: T[], perTable: number, random: 
   const pool = [...others];
   for (let i = pool.length - 1; i > 0; i--) { const j = random(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const result = fixed.map((item) => ({ item, table: f + 1 }));
-  let table = 0; const used = capacity.map((_, i) => (i === f ? fixed.length : 0));
-  for (const item of pool) { while (used[table] >= capacity[table]) table++; used[table]++; result.push({ item, table: table + 1 }); }
+  const used = capacity.map((_, i) => (i === f ? fixed.length : 0));
+  // Primeiro quem não pode na mesa dos fixados (só nas outras mesas); depois o resto, onde houver lugar.
+  const restricted = tables > 1 ? pool.filter((item) => avoidSet.has(item)) : [];
+  const free = pool.filter((item) => !restricted.includes(item));
+  const place = (item: T, allowFixed: boolean) => {
+    let table = capacity.findIndex((cap, i) => used[i] < cap && (allowFixed || i !== f));
+    if (table < 0) table = capacity.findIndex((cap, i) => used[i] < cap); // sem lugar fora: não há como evitar
+    used[table]++; result.push({ item, table: table + 1 });
+  };
+  // Restritos espalhados pelas outras mesas (cada um na que estiver mais vazia).
+  for (const item of restricted) {
+    const options = capacity.map((cap, i) => ({ i, free: cap - used[i] })).filter((o) => o.i !== f && o.free > 0).sort((a, b) => b.free - a.free);
+    if (options.length) { used[options[0].i]++; result.push({ item, table: options[0].i + 1 }); } else place(item, true);
+  }
+  for (const item of free) place(item, true);
   return result;
 }

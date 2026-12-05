@@ -333,8 +333,10 @@ export async function POST(request: Request) {
       const fixedNames = new Set([...(fixedNamesRes.data ?? []).map((r) => String(r.name).trim().toLowerCase()), 'pedro chiarotto']);
       const isFixed = (p: { profile_id: string | null; name: string }) => (p.profile_id ? fixedIds.has(p.profile_id) : false) || fixedNames.has(String(p.name).trim().toLowerCase());
       const list = playersRes.data ?? [];
+      // Quem o master marcou para não cair na mesa dele (MC).
+      const avoidIds = new Set((Array.isArray(body.avoidIds) ? body.avoidIds : []).map(Number));
       if (!list.length) return Response.json({ error: 'Nenhum jogador registrado para sortear.' }, { status: 400 });
-      const seats = drawSeats(list.filter(isFixed), list.filter((p) => !isFixed(p)), perTable, (max) => randomInt(max), Math.round(Number(body.fixedTable) || 1));
+      const seats = drawSeats(list.filter(isFixed), list.filter((p) => !isFixed(p)), perTable, (max) => randomInt(max), Math.round(Number(body.fixedTable) || 1), list.filter((p) => !isFixed(p) && avoidIds.has(Number(p.id))));
       // Ordem de saída sorteada para todos (inclusive a mesa 1): é a ordem da animação e a posição de cada um na mesa.
       for (let i = seats.length - 1; i > 0; i--) { const j = randomInt(i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }
       const reset = await db.from('players').update({ draw_order: null }).eq('tournament_id', current.id); if (reset.error) throw reset.error;
