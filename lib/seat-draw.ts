@@ -5,7 +5,7 @@ export function tableCount(total: number, perTable: number) {
 
 // Sorteio de mesas: os fixados vão para a mesa escolhida (`fixedTable`, começando em 1); os demais são
 // embaralhados e completam as mesas de forma equilibrada (diferença máxima de 1 jogador entre mesas).
-// `avoid` nunca cai na mesa dos fixados (se houver mais de uma mesa).
+// `avoid` nunca cai na mesa dos fixados e fica junto numa mesma mesa (se houver mais de uma mesa).
 export function drawSeats<T>(fixed: T[], others: T[], perTable: number, random: (max: number) => number, fixedTable = 1, avoid: T[] = []): { item: T; table: number }[] {
   const avoidSet = new Set(avoid);
   const total = fixed.length + others.length;
@@ -28,10 +28,13 @@ export function drawSeats<T>(fixed: T[], others: T[], perTable: number, random: 
     if (table < 0) table = capacity.findIndex((cap, i) => used[i] < cap); // sem lugar fora: não há como evitar
     used[table]++; result.push({ item, table: table + 1 });
   };
-  // Restritos espalhados pelas outras mesas (cada um na que estiver mais vazia).
+  // Restritos juntos numa mesma mesa (sorteada entre as outras); se não couberem, transbordam para a próxima.
+  const otherTables = capacity.map((_, i) => i).filter((i) => i !== f);
+  const target = otherTables.length ? otherTables[random(otherTables.length)] : -1;
   for (const item of restricted) {
-    const options = capacity.map((cap, i) => ({ i, free: cap - used[i] })).filter((o) => o.i !== f && o.free > 0).sort((a, b) => b.free - a.free);
-    if (options.length) { used[options[0].i]++; result.push({ item, table: options[0].i + 1 }); } else place(item, true);
+    const order = [target, ...otherTables.filter((i) => i !== target)];
+    const table = order.find((i) => i >= 0 && used[i] < capacity[i]);
+    if (table === undefined) place(item, true); else { used[table]++; result.push({ item, table: table + 1 }); }
   }
   for (const item of free) place(item, true);
   return result;

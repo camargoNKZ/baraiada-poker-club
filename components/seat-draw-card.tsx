@@ -13,7 +13,7 @@ export function SeatDrawCard({ players, shown, saving, onDraw, onHide }: { playe
   const eligible = players.filter((p) => p.status !== 'eliminated');
   const tables = tableCount(eligible.length, Number(perTable) || 9);
   const fixedChoice = Math.min(fixedTable, Math.max(1, tables));
-  // Fora da MC: quem não pode cair na mesa do master e do Pedro. Vinicius e Giba já vêm marcados.
+  // Fora da MC: quem não pode cair na mesa do master e do Pedro (e fica junto numa mesma mesa). Vinicius e Giba já vêm marcados.
   const [avoid, setAvoid] = useState<Set<number> | null>(null);
   const suggested = eligible.filter((p) => /vin[ií]cius|giba/i.test(`${p.name} ${p.nickname}`)).map((p) => p.id);
   const avoidSet = avoid ?? new Set(suggested);
