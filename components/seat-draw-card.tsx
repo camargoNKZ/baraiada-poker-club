@@ -19,7 +19,6 @@ export function SeatDrawCard({ players, shown, saving, onDraw, onHide }: { playe
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Dices className="size-5 text-[#d7b66a]" /> Sorteio de mesas</h2>
-          <p className="mt-1 text-xs text-[#8da79e]">{eligible.length} jogadores registrados. {tables ? `${tables} ${tables === 1 ? 'mesa' : 'mesas'}. ` : ''}Você e o Pedro ficam na mesa escolhida; os demais são sorteados. No painel, a ordem do sorteio é a posição de cada um na mesa.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-[10px] font-bold uppercase tracking-[.13em] text-[#789087]">Jogadores por mesa<input type="number" min="2" max="10" value={perTable} onChange={(e) => setPerTable(e.target.value)} className="mt-1 block h-10 w-24 rounded-lg border border-white/10 bg-[#081f18] px-3 text-sm text-white" /></label>
